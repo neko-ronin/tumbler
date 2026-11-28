@@ -20,7 +20,7 @@ function fixture(t,{floor=flat}={}){
  const rules={...flight,thermals:[],wind:{speed_mps:0,gust_mps:0},launches:[{...flight.launches[0],xy_m:[0,0],heading_deg:225,clearance_m:2}]};
  const rig=new T.Group(),cat={object:new T.Group(),update(){}};
  const camera=new T.PerspectiveCamera();
- const nav=createNavigation(camera,canvas,{target:new T.Vector3(),setTarget(){},update(){}},{height:floor},rules,world,rig,()=>null,{config:ride,rig:new T.Group(),meshes:{ski:new T.Group(),bike:new T.Group()},height:floor,snowAt:()=>1,surfaceAt:()=> 'snow'},cat,character);
+ const nav=createNavigation(camera,canvas,{target:new T.Vector3(),setTarget(){},update(){}},{height:floor},rules,world,rig,()=>null,{config:ride,rig:new T.Group(),meshes:{ski:new T.Group()},height:floor,snowAt:()=>1,surfaceAt:()=> 'snow'},cat,character);
  const key=(type,code)=>{const e=new Event(type);Object.defineProperties(e,{code:{value:code},target:{value:canvas}});win.dispatchEvent(e);};
  t.after(()=>{nav.dispose();for(const [k,v]of saved)v?Object.defineProperty(globalThis,k,v):delete globalThis[k];});
  return {nav,pad,key,win,rig,camera,cat};

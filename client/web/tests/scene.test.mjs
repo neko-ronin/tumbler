@@ -171,7 +171,7 @@ test("the manifest's digests are the bytes on disk right now", () => {
 
 test("the manifest states the exported geography and shared activity boundary", () => {
   assert.match(manifest.notice, /exported core geography/i);
-  assert.match(manifest.notice, /engine-neutral shared flight, ski and bike rules/i);
+  assert.match(manifest.notice, /engine-neutral shared flight, ski and freeride rules/i);
   assert.match(manifest.heightmap_note, /16-bit/);
   assert.ok(manifest.commit && manifest.commit !== "unknown", "the manifest carries no commit");
   assert.ok(manifest.generator.includes("make_viewer_data.py"));

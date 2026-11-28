@@ -18,7 +18,7 @@ function game(t,scale){
  let presented;
  rig.userData.flightUpdate=(dt,state)=>{presented=state;};
  const nav=createNavigation(new T.PerspectiveCamera(),canvas,{target:new T.Vector3(),setTarget(){},update(){}},{height:()=>0},flight,worldmap,rig,()=>null,
-  {config:ride,rig:new T.Group(),meshes:{ski:new T.Group(),bike:new T.Group()},height:()=>0,snowAt:()=>1,surfaceAt:()=>'snow'},cat,config);
+  {config:ride,rig:new T.Group(),meshes:{ski:new T.Group()},height:()=>0,snowAt:()=>1,surfaceAt:()=>'snow'},cat,config);
  t.after(()=>{nav.dispose();cat.dispose();for(const [k,v]of saved)v?Object.defineProperty(globalThis,k,v):delete globalThis[k];});
  const hips=()=>{rig.updateMatrixWorld(true);cat.object.updateMatrixWorld(true);return rig.worldToLocal(cat.model.getObjectByName('hips').getWorldPosition(new T.Vector3()));};
  const attachment=()=>{rig.updateMatrixWorld(true);return presented?.coupled&&!presented.grounded&&!presented.collapsed?rig.worldToLocal(new T.Vector3(presented.coupled.pilotPosition[0],presented.coupled.pilotPosition[2],-presented.coupled.pilotPosition[1])):new T.Vector3(0,.65,0);};

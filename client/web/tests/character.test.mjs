@@ -85,7 +85,7 @@ test('tail layers bend weighted geometry, vary at idle and follow flight context
   cat.dispose();
 });
 
-test('third-person navigation moves the cat, keeps the camera separate and hides it for both sports', () => {
+test('third-person navigation moves the cat, keeps the camera separate and stands it on the skis', () => {
   const previous = new Map(['window','document','navigator'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
   const window = new EventTarget(),document = new EventTarget();
   Object.defineProperty(globalThis,'window',{value:window,configurable:true});
@@ -94,7 +94,7 @@ test('third-person navigation moves the cat, keeps the camera separate and hides
   const canvas=new EventTarget();canvas.tagName='CANVAS';canvas.focus=()=>{};canvas.setPointerCapture=()=>{};
   const camera=new T.PerspectiveCamera();camera.position.set(0,5,0);camera.lookAt(2,5,-4);
   const orbit={target:new T.Vector3(),setTarget(){},update(){}},cat=character(),rig=new T.Group(),rideRig=new T.Group();
-  const nav=createNavigation(camera,canvas,orbit,{height:()=>0},flight,worldmap,rig,()=>null,{config:ride,snowAt:()=>1,height:()=>0,surfaceAt:()=> 'snow',rig:rideRig,meshes:{ski:new T.Mesh(),bike:new T.Mesh()}},cat,config);
+  const nav=createNavigation(camera,canvas,orbit,{height:()=>0},flight,worldmap,rig,()=>null,{config:ride,snowAt:()=>1,height:()=>0,surfaceAt:()=> 'snow',rig:rideRig,meshes:{ski:new T.Mesh()}},cat,config);
   const key=(type,code)=>{const e=new Event(type);Object.defineProperties(e,{code:{value:code},target:{value:canvas}});window.dispatchEvent(e);};
   try {
     nav.select('walk');const before={...nav.state};
@@ -117,11 +117,13 @@ test('third-person navigation moves the cat, keeps the camera separate and hides
       assert.equal(cat.clip,'harness');
       if(nav.view==='chase')assert.ok(camera.position.distanceTo(cat.object.position)>8);
     }
-    for(const mode of ['bike','ski']) {
+    for(const mode of ['ski']) {
       nav.select(mode,ride.starts.find(start=>start.mode===mode).id);nav.update(1/60);
-      assert.equal(cat.object.visible,false);assert.equal(rig.visible,false);assert.equal(rideRig.visible,true);
-      key('keydown','KeyV');key('keyup','KeyV');assert.equal(rideRig.visible,false);
-      key('keydown','KeyV');key('keyup','KeyV');assert.equal(rideRig.visible,true);
+      // Cat Ronin rides the skis: he stands where they are and turns with them; first person hides both.
+      assert.equal(cat.object.visible,true);assert.equal(rig.visible,false);assert.equal(rideRig.visible,true);
+      assert.ok(cat.object.position.distanceTo(rideRig.position)<.3);assert.ok(cat.object.quaternion.angleTo(rideRig.quaternion)<1e-6);
+      key('keydown','KeyV');key('keyup','KeyV');nav.update(1/60);assert.equal(rideRig.visible,false);assert.equal(cat.object.visible,false);
+      key('keydown','KeyV');key('keyup','KeyV');nav.update(1/60);assert.equal(rideRig.visible,true);assert.equal(cat.object.visible,true);
     }
     nav.select('orbit');assert.equal(cat.object.visible,false);assert.equal(rideRig.visible,false);
   } finally { nav.dispose();cat.dispose();for(const [name,descriptor] of previous) descriptor?Object.defineProperty(globalThis,name,descriptor):delete globalThis[name]; }

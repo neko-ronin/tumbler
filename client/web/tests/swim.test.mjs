@@ -96,7 +96,7 @@ function swimGame(t){
  const world=pool({depth:4}),walkHeight=Object.assign((x,y)=>world.height(x,y),{floorHeight:world.floorHeight,waterAt:world.waterAt});
  const flight=read('../../../shared/activities/flight.json'),ride=read('../../../shared/activities/ride.json');
  const nav=createNavigation(camera,canvas,{target:new T.Vector3(),setTarget(){},update(){}},{height:world.floorHeight},flight,worldmap,new T.Group(),world.hitTest,
-  {config:ride,rig:new T.Group(),meshes:{ski:new T.Group(),bike:new T.Group()},height:()=>0,snowAt:()=>1,surfaceAt:()=>'snow'},cat,player,{walkHeight,floorHeight:world.floorHeight});
+  {config:ride,rig:new T.Group(),meshes:{ski:new T.Group()},height:()=>0,snowAt:()=>1,surfaceAt:()=>'snow'},cat,player,{walkHeight,floorHeight:world.floorHeight});
  const key=(type,code)=>{const e=new Event(type);Object.defineProperties(e,{code:{value:code},target:{value:canvas}});win.dispatchEvent(e);};
  t.after(()=>{nav.dispose();cat.dispose();for(const [k,v]of saved)v?Object.defineProperty(globalThis,k,v):delete globalThis[k];});
  return {nav,cat,key,camera};

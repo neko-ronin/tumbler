@@ -39,7 +39,7 @@
     },
     {
       "path": "client/web/scene.html",
-      "sha256": "7a1431ac6b118e6a9c23842535e441923f764a226b1dc2e9fb9cdded3a7a3a2e"
+      "sha256": "70ce06c6ab65d75b33f2aea08e75e11f9621afb217a6d806cbb9b7a279eef4fa"
     },
     {
       "path": "client/web/src3d/actor-shadow.js",
@@ -75,7 +75,7 @@
     },
     {
       "path": "client/web/src3d/character.js",
-      "sha256": "8e3c604a2f1f7c7ac141e99c28dd5202d5a2b3b61cc1e86bb5f2a67e1e29efbe"
+      "sha256": "893fd79cb6c45fae6eb3049aac255c89f74c54979dd6422d0ca657b9c70e213a"
     },
     {
       "path": "client/web/src3d/cloud-field.js",
@@ -99,7 +99,7 @@
     },
     {
       "path": "client/web/src3d/collision.js",
-      "sha256": "1e860e0893b4bbeff45e511de49865fca9a2e12e4f4ec06defbf13526385bf75"
+      "sha256": "a71ec4e5ae82217479823fb0bc5c6b37c1c3c07599a01ccaa6cfc12fbd022ee8"
     },
     {
       "path": "client/web/src3d/controls.js",
@@ -170,6 +170,10 @@
       "sha256": "bbfbc56696cca258438c1417642c2737d78346028ab2fc8df0253d56b345be5f"
     },
     {
+      "path": "client/web/src3d/freeride-rig.js",
+      "sha256": "c09643a4d46ca4a3a587b38e9cf31d6c2405aa97fbc3752b3c1b316fe5726176"
+    },
+    {
       "path": "client/web/src3d/generators.js",
       "sha256": "f7276d128f8f468049ca4b139371decc02f5eb86b045a901a8a1793273478146"
     },
@@ -215,7 +219,7 @@
     },
     {
       "path": "client/web/src3d/main.js",
-      "sha256": "f3178f86f1166355f27f6b5469a616d09a9897e1018c75ad8745e008510d9d70"
+      "sha256": "df575c43ff3f7d5de7fa559814dce2d4dc190630a28b17af31790abf60269950"
     },
     {
       "path": "client/web/src3d/meadow-shading.js",
@@ -227,7 +231,7 @@
     },
     {
       "path": "client/web/src3d/navigation.js",
-      "sha256": "46d8f7de0d9161ed38ec074e708bd4609bafb7c0206f4564eaa2ec9f66b17aa1"
+      "sha256": "d9ba542ad6acbd34d46f7782c05a566ab7968fe7519fe0d0a395ac6a60760d26"
     },
     {
       "path": "client/web/src3d/opening-shot.js",
@@ -490,6 +494,14 @@
       "sha256": "224557a65c3b790513da465539cfd59d91aacd498839d1850953881b2a061837"
     },
     {
+      "path": "shared/activities/freeride.js",
+      "sha256": "797ec81111335d044413ee6e7eebaea26e71469f79e2c2044c5da01fbcbf90ed"
+    },
+    {
+      "path": "shared/activities/freeride.json",
+      "sha256": "879ccdf07f697f7b3e34102b6faab6ebd2a8c4fedf0446b558014d9a160d2870"
+    },
+    {
       "path": "shared/activities/generators.js",
       "sha256": "8d497a483f83ba1091fd1faa65fe2ce42056c4e944869e8ae45b8073e6ec3782"
     },
@@ -527,7 +539,7 @@
     },
     {
       "path": "shared/activities/ride.json",
-      "sha256": "5bfe3d2456904e271f465c8c3d85048fb581a5cd2b9c43f01a4198e10bad5f75"
+      "sha256": "98cca488931c682b794ea2d54f59bb350f8597e8f3f3fa4cd632c131d680ef05"
     },
     {
       "path": "shared/activities/river-surface.js",
@@ -730,6 +742,10 @@
       "sha256": "243332b1fdddf05c744bbdca2698a31624580ea256d4c9014e2c316f84af6c24"
     },
     {
+      "path": "shared/geometry/flight/speedwing.meshopt.glb",
+      "sha256": "410e0cb04e4f961b04d71985724cb1669621b265575ded587ede366fabd94e5f"
+    },
+    {
       "path": "shared/geometry/footbridge/t6_cascade.glb",
       "sha256": "f2f2dc8d7e0e819212ac188caf27eb63ce6bab19357423896fd094d16d1b0590"
     },
@@ -822,12 +838,12 @@
       "sha256": "9d3a1c2061992f7f81287a1553716dab3b3262d443c259a9211c0f9508efe5d4"
     },
     {
-      "path": "shared/geometry/sports/bicycle.meshopt.glb",
-      "sha256": "6916d958f275d5ee16a3e5c3fe8067125d4b76284d90973977fb5d06fc0c58b7"
+      "path": "shared/geometry/sports/skis.glb",
+      "sha256": "c5de96a2f43a4edec7174d06414693e1460015bdf011fa190cb6600bcbbc8d48"
     },
     {
-      "path": "shared/geometry/sports/skier.meshopt.glb",
-      "sha256": "a41f80a94eb2bdb2a920c0bdd7b520bc7048783d0764e5de3b3583f1009a4dd7"
+      "path": "shared/geometry/sports/unicycle.meshopt.glb",
+      "sha256": "b836cb9dade3a8456ae731f37405f27a884c2d00c1c32e842ba5bd8fcfee3810"
     },
     {
       "path": "shared/geometry/structures/turbine.meshopt.glb",
@@ -1088,6 +1104,7 @@
     "shared/geometry/flight/parafoil.glb": "shared/geometry/flight/parafoil.meshopt.glb",
     "shared/geometry/flight/parakite.glb": "shared/geometry/flight/parakite.meshopt.glb",
     "shared/geometry/flight/paramotor.glb": "shared/geometry/flight/paramotor.meshopt.glb",
+    "shared/geometry/flight/speedwing.glb": "shared/geometry/flight/speedwing.meshopt.glb",
     "shared/geometry/granite/terrain_patch.glb": "shared/geometry/granite/terrain_patch.meshopt.glb",
     "shared/geometry/homestead/homestead.glb": "shared/geometry/homestead/homestead.meshopt.glb",
     "shared/geometry/mooring/mooring_mast.glb": "shared/geometry/mooring/mooring_mast.meshopt.glb",
@@ -1095,8 +1112,7 @@
     "shared/geometry/redwood/mountain_pine.glb": "shared/geometry/redwood/mountain_pine.meshopt.glb",
     "shared/geometry/redwood/redwood_canopy.glb": "shared/geometry/redwood/redwood_canopy.meshopt.glb",
     "shared/geometry/redwood/silver_fir.glb": "shared/geometry/redwood/silver_fir.meshopt.glb",
-    "shared/geometry/sports/bicycle.glb": "shared/geometry/sports/bicycle.meshopt.glb",
-    "shared/geometry/sports/skier.glb": "shared/geometry/sports/skier.meshopt.glb",
+    "shared/geometry/sports/unicycle.glb": "shared/geometry/sports/unicycle.meshopt.glb",
     "shared/geometry/structures/turbine.glb": "shared/geometry/structures/turbine.meshopt.glb",
     "shared/geometry/tree-design/forest-fir-lod0.glb": "shared/geometry/tree-design/forest-fir-lod0.meshopt.glb",
     "shared/geometry/tree-design/forest-fir-lod1.glb": "shared/geometry/tree-design/forest-fir-lod1.meshopt.glb",
@@ -1128,8 +1144,8 @@
     "shared/geometry/waterside/sedge.glb": "shared/geometry/waterside/sedge.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "2b57c0a3",
-  "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and bike rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
+  "commit": "5a637f3f",
+  "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {
       "path": "shared/world/worldmap.json",

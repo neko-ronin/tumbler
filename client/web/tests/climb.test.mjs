@@ -194,7 +194,7 @@ function gameFixture(t){
  const hitTest=createCollisionIndex([trunkBox(r,0,ahead),{...crownBox,min:[-4,ahead-4,20],max:[4,ahead+4,30]}]);
  const flight=read('../../../shared/activities/flight.json'),ride=read('../../../shared/activities/ride.json'),worldmap=read('../../../shared/world/worldmap.json');
  const nav=createNavigation(camera,canvas,{target:new T.Vector3(),setTarget(){},update(){}},{height:()=>0},flight,worldmap,new T.Group(),hitTest,
-  {config:ride,rig:new T.Group(),meshes:{ski:new T.Group(),bike:new T.Group()},height:()=>0,snowAt:()=>1,surfaceAt:()=>'snow'},cat,playerConfig);
+  {config:ride,rig:new T.Group(),meshes:{ski:new T.Group()},height:()=>0,snowAt:()=>1,surfaceAt:()=>'snow'},cat,playerConfig);
  const key=(type,code)=>{const e=new Event(type);Object.defineProperties(e,{code:{value:code},target:{value:canvas}});win.dispatchEvent(e);};
  t.after(()=>{nav.dispose();cat.dispose();for(const [k,v]of saved)v?Object.defineProperty(globalThis,k,v):delete globalThis[k];});
  nav.cameraPosition=camera.position;

@@ -24,7 +24,7 @@ function game(t){
  cat.update=(...a)=>{calls.push(a);return update(...a);};
  const [x,y]=flight.launches[0].xy_m,hitTest=createCollisionIndex([crownShape({id:'c',x,y,base_z:0,scale:1,profile:[[3,5],[12,5]]})]);
  const nav=createNavigation(camera,canvas,{target:new T.Vector3(),setTarget(){},update(){}},{height:()=>0},flight,worldmap,new T.Group(),hitTest,
-  {config:ride,rig:new T.Group(),meshes:{ski:new T.Group(),bike:new T.Group()},height:()=>0,snowAt:()=>1,surfaceAt:()=>'snow'},cat,player);
+  {config:ride,rig:new T.Group(),meshes:{ski:new T.Group()},height:()=>0,snowAt:()=>1,surfaceAt:()=>'snow'},cat,player);
  const key=(type,code)=>{const e=new Event(type);Object.defineProperties(e,{code:{value:code},target:{value:canvas}});win.dispatchEvent(e);};
  t.after(()=>{nav.dispose();cat.dispose();for(const [k,v]of saved)v?Object.defineProperty(globalThis,k,v):delete globalThis[k];});
  return {nav,cat,calls,key};
