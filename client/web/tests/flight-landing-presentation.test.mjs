@@ -11,17 +11,18 @@ const player=read('../../../shared/characters/player.json'),flight=read('../../.
 const ride=read('../../../shared/activities/ride.json'),world=read('../../../shared/world/worldmap.json');
 const rules={...flight,thermals:[],wind:{speed_mps:0,gust_mps:0},weather:{soaring:{wind_scale:0,gust_scale:0,thermal_scale:0,turbulence_mps:0}}};
 
-for(const hz of [60,120,144])for(const [velocity,quality] of [[-1,'smooth'],[-6,'hard']])test(`${quality} flight touchdown at ${hz}Hz selects its visual without changing the measured landing`,()=>{
+for(const hz of [60,120,144])for(const [velocity,quality,slope=0] of [[-1,'smooth'],[-6,'hard'],[-1,'hard',.8],[-6,'smooth',-.5]])test(`${quality} flight touchdown on ${slope} slope at ${hz}Hz selects its visual without changing the measured landing`,()=>{
+  const floor=x=>slope*x;
   const saved=new Map(['window','document','navigator'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
   for(const [key,value] of Object.entries({window:new EventTarget(),document:new EventTarget(),navigator:{getGamepads:()=>[]}}))Object.defineProperty(globalThis,key,{value,configurable:true});
   const canvas=new EventTarget();canvas.focus=()=>{};canvas.setPointerCapture=()=>{};
   const cat=createCharacter(parseGLB(readFileSync(new URL('../../../shared/geometry/'+player.asset,import.meta.url))),player);
-  const nav=createNavigation(new T.PerspectiveCamera(),canvas,{target:new T.Vector3(),setTarget(){},update(){}},{height:()=>0},rules,world,new T.Group(),()=>null,
+  const nav=createNavigation(new T.PerspectiveCamera(),canvas,{target:new T.Vector3(),setTarget(){},update(){}},{height:floor},rules,world,new T.Group(),()=>null,
     {config:ride,rig:new T.Group(),meshes:{}},cat,player);
   try{
     nav.select('paraglider');Object.assign(nav.state,{x:0,y:0,z:rules.landing_clearance_m+.001,vertical:velocity,vario:velocity});
     window.dispatchEvent(new Event('blur'));
-    const expected=stepFlight(nav.state,{},1/120,0,rules,world.wind.direction_deg,()=>0,()=>null);
+    const expected=stepFlight(nav.state,{},1/120,0,rules,world.wind.direction_deg,floor,()=>null);
     nav.update(1/120);assert.deepEqual(nav.state,expected,'clip selection cannot alter the shared touchdown');
     assert.equal(nav.state.grounded,true);assert.equal(nav.state.landingQuality,quality);
     for(const key of ['vx','vy','vz'])assert.equal(nav.state[key],0,'stopped telemetry is separate from the retained measured touchdown');

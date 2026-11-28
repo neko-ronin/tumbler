@@ -70,7 +70,7 @@ function scoreFlight(s,config){
     if(c.turns>=rule.reversals)c.status='complete';
     else if(s.grounded&&!s.launching)c.status='retry';
   }else if(rule.goal==='landing'&&s.grounded&&!s.launching){
-    c.status=s.landingSpeed!==undefined&&s.landingSpeed<=rule.max_descent_mps&&s.landingGroundSpeed<=rule.max_ground_mps?'complete':'retry';
+    c.status=s.landingNormalSpeed!==undefined&&s.landingNormalSpeed<=rule.max_descent_mps&&s.landingGroundSpeed<=rule.max_ground_mps?'complete':'retry';
   }
   return s;
 }
@@ -340,7 +340,7 @@ function brush(s,v,dt,c,hitTest){
 function settle(s,v,config,height){
   const floor=height(s.x,s.y)+config.landing_clearance_m;
   if(s.z>floor)return;
-  const impact=Math.max(0,-v[2]);s.z=floor;touchdown(s,impact,Math.hypot(v[0],v[1]),config);
+  const impact=Math.max(0,-v[2]);s.z=floor;touchdown(s,v,config,height);
   if(!s.fallBounce&&impact>=(config.collapse.bounce_threshold_mps??Infinity)){
     s.fallBounce=true;s.fallImpactSpeed=impact;s.grounded=false;
     v[2]=impact*(config.collapse.bounce_rebound??0);return;
@@ -348,10 +348,19 @@ function settle(s,v,config,height){
   s.grounded=true;v[0]=v[1]=v[2]=0;
 }
 
-function touchdown(s,vertical,groundSpeed,config){
-  s.landingSpeed=vertical;s.landingGroundSpeed=groundSpeed;
-  const limits=config.landing??{smooth_mps:1.5,hard_mps:4};
-  s.landingQuality=vertical<=limits.smooth_mps?'smooth':vertical>=limits.hard_mps?'hard':'firm';
+function touchdown(s,velocity,config,height){
+  // Approach into the local terrain normal, not descent in world coordinates.
+  // A downhill skim may descend quickly while meeting the slope gently; an
+  // uphill strike may have little descent but a strong normal impact. This is
+  // point-contact feedback, not a friction/foot/runout simulation.
+  const h=.25,gx=(height(s.x+h,s.y)-height(s.x-h,s.y))/(2*h),
+    gy=(height(s.x,s.y+h)-height(s.x,s.y-h))/(2*h);
+  s.landingVelocity=[...velocity];
+  s.landingSpeed=Math.max(0,-velocity[2]);s.landingGroundSpeed=Math.hypot(velocity[0],velocity[1]);
+  s.landingNormalSpeed=Number.isFinite(gx)&&Number.isFinite(gy)?
+    Math.max(0,(gx*velocity[0]+gy*velocity[1]-velocity[2])/Math.hypot(gx,gy,1)):s.landingSpeed;
+  const limits=config.landing??{smooth_mps:1.5,hard_mps:4},severity=s.landingNormalSpeed;
+  s.landingQuality=severity<=limits.smooth_mps?'smooth':severity>=limits.hard_mps?'hard':'firm';
 }
 
 const publish=(s,v)=>{
@@ -558,7 +567,7 @@ export function stepFlight(state,input,dt,time,config,windBearing,height,hitTest
       s.collapsed=true;
       s.figure='Wing collapsed · unhook or relaunch';
     }
-    touchdown(s,Math.max(0,-s.vario),s.groundSpeed,config);
+    touchdown(s,s.coupled?.pilotVelocity??[(s.x-state.x)/dt,(s.y-state.y)/dt,(s.z-state.z)/dt],config,height);
     s.z=floor;s.grounded=true;s.vx=s.vy=s.vz=s.vertical=s.vario=s.speed=0;releaseSuspension(s);
   }
   return scoreFlight(s,config);

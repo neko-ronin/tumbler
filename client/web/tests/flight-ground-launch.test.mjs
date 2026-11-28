@@ -85,8 +85,8 @@ test('a ground run stops before water or missing dry ground instead of following
 });
 
 test('relaunch clears the previous touchdown and a collapsed fall records a fresh hard landing',()=>{
- const old={...ready('paraglider'),landingSpeed:1,landingGroundSpeed:5,landingQuality:'smooth'};
- const launch=relaunchGround(old,walk,still,flat);assert.equal(launch.landingQuality,undefined);
+ const old={...ready('paraglider'),landingSpeed:1,landingGroundSpeed:5,landingNormalSpeed:.5,landingVelocity:[5,0,-1],landingQuality:'smooth'};
+ const launch=relaunchGround(old,walk,still,flat);assert.equal(launch.landingQuality,undefined);assert.equal(launch.landingNormalSpeed,undefined);assert.equal(launch.landingVelocity,undefined);
  const fall={...launch,launching:false,grounded:false,collapsed:true,z:config.landing_clearance_m+.001,vertical:-8,vx:3,vy:4};
  const s=stepFlight(fall,{},1/120,0,still,270,flat);
  assert.ok(s.grounded);assert.equal(s.landingQuality,'hard');assert.ok(s.landingSpeed>8);

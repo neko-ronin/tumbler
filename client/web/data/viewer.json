@@ -219,7 +219,7 @@
     },
     {
       "path": "client/web/src3d/main.js",
-      "sha256": "df575c43ff3f7d5de7fa559814dce2d4dc190630a28b17af31790abf60269950"
+      "sha256": "2794f1d8813a136bfa5edc3f2fb7183e675d54804344bb0bda743339f240e986"
     },
     {
       "path": "client/web/src3d/meadow-shading.js",
@@ -259,7 +259,7 @@
     },
     {
       "path": "client/web/src3d/para-guide.js",
-      "sha256": "89821a7128f4c995b156df79b6be99a553f7aa78056aeca89a2cd4799fba4ac9"
+      "sha256": "801f7f6a479d85ebbc3df761b2d6833e184405e5ae165ce87b5443b2f3be1ece"
     },
     {
       "path": "client/web/src3d/para-pass.js",
@@ -299,7 +299,7 @@
     },
     {
       "path": "client/web/src3d/player-ui.js",
-      "sha256": "ecb72cf7a384f3d04cabc4fddb77c1b395bfedb89c84d82b91c56a5939ff8b8a"
+      "sha256": "248687c9068b1273c78abbb7cb56e53b6ee774698556c321f53ff3677f635ff4"
     },
     {
       "path": "client/web/src3d/player-visibility.js",
@@ -483,7 +483,7 @@
     },
     {
       "path": "shared/activities/flight.js",
-      "sha256": "b3874c5efda113b58ee1655ec18337ef9631803bd8d877e449ba0ba0443e7683"
+      "sha256": "db80a39bf2cf9559de06f9c45987a5944605ed33fc3aa456fcd8fefd16332cef"
     },
     {
       "path": "shared/activities/flight.json",
@@ -575,7 +575,7 @@
     },
     {
       "path": "shared/activities/walk.js",
-      "sha256": "01c700f3e02d2f47c9c146313ea080472c1675e783cd4b0acc41e6264c927bf2"
+      "sha256": "7c74f71b6b8a305bed40f85a96849fcd9cfd1334c6f7d7a5b21bee18bdb4f72f"
     },
     {
       "path": "shared/activities/water.js",
@@ -1144,7 +1144,7 @@
     "shared/geometry/waterside/sedge.glb": "shared/geometry/waterside/sedge.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "5a637f3f",
+  "commit": "601b4706",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {
