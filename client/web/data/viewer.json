@@ -35,7 +35,7 @@
     },
     {
       "path": "client/web/data/reflections/probes.json",
-      "sha256": "64794a7e0cfa278e8dc95bbf3b87a1fa962a85fe295754fa9893ecba240d8421"
+      "sha256": "2dcb3bb556f73b0c5057366aa2e442ad1e40cecfd86abfa23ca042373fe2dc27"
     },
     {
       "path": "client/web/scene.html",
@@ -171,7 +171,7 @@
     },
     {
       "path": "client/web/src3d/freeride-rig.js",
-      "sha256": "c09643a4d46ca4a3a587b38e9cf31d6c2405aa97fbc3752b3c1b316fe5726176"
+      "sha256": "53f55ad7b83609e25a70703df34013cc88845224eab149c16ab682a118978c57"
     },
     {
       "path": "client/web/src3d/generators.js",
@@ -219,7 +219,7 @@
     },
     {
       "path": "client/web/src3d/main.js",
-      "sha256": "2794f1d8813a136bfa5edc3f2fb7183e675d54804344bb0bda743339f240e986"
+      "sha256": "a8eee7612d4819b25a7cbf10d2f8d0bf720c68e7e8501a2b2072c45a812af81a"
     },
     {
       "path": "client/web/src3d/meadow-shading.js",
@@ -407,7 +407,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "9c3d8297781fe7e91fc6d4e3d7a6dd7a388d4113ee9150b52735a655ef474274"
+      "sha256": "0470b9981ed2bf07ebd810a15a746a4466af9b42d12173ac52a57bfddf20fb36"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -483,11 +483,11 @@
     },
     {
       "path": "shared/activities/flight.js",
-      "sha256": "db80a39bf2cf9559de06f9c45987a5944605ed33fc3aa456fcd8fefd16332cef"
+      "sha256": "14c104fbed0db9e06998cbe4d7543dd1228a78c15ba51d10bbd073b7094f8d78"
     },
     {
       "path": "shared/activities/flight.json",
-      "sha256": "dfba516bd1ed9b96197d5332cfa1793f6f4a177cef4410cc7762648219d7e086"
+      "sha256": "2f142c35ed81c7879bdc4da7a3c76dc419b548821dcc7cbde1093f55380cb606"
     },
     {
       "path": "shared/activities/forest-spacing.js",
@@ -495,11 +495,11 @@
     },
     {
       "path": "shared/activities/freeride.js",
-      "sha256": "797ec81111335d044413ee6e7eebaea26e71469f79e2c2044c5da01fbcbf90ed"
+      "sha256": "7c05d8e1e3fdcf156e390166b4def6ecb641b41c581ff464704d873918a110b1"
     },
     {
       "path": "shared/activities/freeride.json",
-      "sha256": "879ccdf07f697f7b3e34102b6faab6ebd2a8c4fedf0446b558014d9a160d2870"
+      "sha256": "78051ea63ebb97c0ea5d58058100b4dd8d9888e1a43ba2e6d3d8d5f9ccc3b7e3"
     },
     {
       "path": "shared/activities/generators.js",
@@ -523,7 +523,7 @@
     },
     {
       "path": "shared/activities/parakite-dynamics.js",
-      "sha256": "a1941ecbd04d19c7e3f00c1e176ea36eaa46fa9ed40b8dc94dd3bad7edb89a0c"
+      "sha256": "52e572e881978c036833dfc323cc26a0a17370ffde79759345e099eb6c7520d1"
     },
     {
       "path": "shared/activities/parakite-follow.js",
@@ -531,7 +531,7 @@
     },
     {
       "path": "shared/activities/parakite-lesson.js",
-      "sha256": "dd4fdb266f83f9d627c37c323188a34c8480862ba25def284eb3ae197d1b6bf3"
+      "sha256": "6f0b44d8770234842c6b6a77ff2b0ae1e546d3d8b0c0102b23540ad252db84ee"
     },
     {
       "path": "shared/activities/ride.js",
@@ -783,7 +783,7 @@
     },
     {
       "path": "shared/geometry/granite/geology.json",
-      "sha256": "ba78745c2813e84f52fc514943443b2774332a6104a7f754ad1a80b9c6527ba6"
+      "sha256": "35b99d03a9b2b1991bfaeab89152e0421478b9aee2de336724579ce862ea07dd"
     },
     {
       "path": "shared/geometry/granite/surface.js",
@@ -1144,7 +1144,7 @@
     "shared/geometry/waterside/sedge.glb": "shared/geometry/waterside/sedge.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "601b4706",
+  "commit": "537f35c1",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

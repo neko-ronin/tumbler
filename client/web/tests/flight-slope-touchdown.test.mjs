@@ -25,8 +25,10 @@ function trial(mode,gx,gy,vertical,collapsed=false){
  const landed=stepFlight(state,{},dt,dt,rules,270,floor);
  return {landed,velocity,expected:Math.max(0,(gx*velocity[0]+gy*velocity[1]-velocity[2])/Math.hypot(gx,gy,1))};
 }
+// Contour at 31°: from about 35° across the slope the rotational paraglider's uphill tip
+// strikes the hill and collapses, a real tip strike, not a classification case.
 for(const mode of Object.keys(config.modes))for(const collapsed of [false,true]){
- for(const [name,gx,gy,vertical] of [['flat',0,0,-1],['uphill',.8,0,-1],['downhill',-.6,0,-5],['contour',0,.8,-1],['hard',0,0,-7]]){
+ for(const [name,gx,gy,vertical] of [['flat',0,0,-1],['uphill',.8,0,-1],['downhill',-.6,0,-5],['contour',0,.6,-1],['hard',0,0,-7]]){
   test(`${mode} ${collapsed?'collapsed':'inflated'} ${name}: classify actual terrain-normal approach`,()=>{
    const {landed:s,expected}=trial(mode,gx,gy,vertical,collapsed);
    assert.ok(s.grounded,'the current solver crosses the terrain');

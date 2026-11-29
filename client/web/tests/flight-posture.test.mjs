@@ -6,7 +6,10 @@ import {createFlightPosture} from '../src3d/flight-posture.js';
 import {createNavigation} from '../src3d/navigation.js';
 
 const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url)));
-const source=read('../../../shared/activities/flight.json'),player=read('../../../shared/characters/player.json');
+// The replay scores linked turns at the coupled solver's roll timing; posture must not feed back
+// either way, so pin the gliders to it.
+const pinCoupled=c=>({...c,modes:Object.fromEntries(Object.entries(c.modes).map(([k,m])=>[k,k==='parakite'?m:{...m,solver:'coupled'}]))});
+const source=pinCoupled(read('../../../shared/activities/flight.json')),player=read('../../../shared/characters/player.json');
 const ride=read('../../../shared/activities/ride.json'),world=read('../../../shared/world/worldmap.json');
 const rules={...source,world_limit_m:1e6,ceiling_m:1e6,thermals:[],wind:{speed_mps:0,gust_mps:0},
   launches:[{xy_m:[0,0],heading_deg:0,clearance_m:1600}],weather:{soaring:{wind_scale:0,gust_scale:0,thermal_scale:0,turbulence_mps:0}}};

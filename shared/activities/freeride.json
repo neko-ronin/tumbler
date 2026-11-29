@@ -101,6 +101,7 @@
   "wing": {
     "asset": "flight/speedwing.glb",
     "label": "Speed wing",
+    "solver": "rotational",
     "span_m": 4.0,
     "chord_m": 1.35,
     "arc_m": 0.6,

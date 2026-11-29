@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {launchFlight,stepFlight} from '../../../shared/activities/flight.js';
 import {coupledLiftDirection,wingBasis} from '../../../shared/activities/coupled-flight.js';
-const config=JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url)));
+// The glider branch asserts the coupled control law's exactly steady bank. The rotational
+// gliders fly raw (decided 2026-11-28); flight-rotational-wings pins their held turns.
+const pinCoupled=c=>({...c,modes:Object.fromEntries(Object.entries(c.modes).map(([k,m])=>[k,k==='parakite'?m:{...m,solver:'coupled'}]))});
+const config=pinCoupled(JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url))));
 const flat=()=>0,dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
 
 test('section lift is normal to flow and span, including sideslip and degenerate flow',()=>{

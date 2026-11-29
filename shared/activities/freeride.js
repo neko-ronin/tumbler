@@ -14,6 +14,9 @@
  *   balance               balance.json, for the tumble
  */
 import {createBalance,stepBalance,senseGround} from './balance.js';
+import {mixParakiteHandles} from './coupled-flight.js';
+import {pilotWeightShift,stepParakitePrototype,wingPrototype} from './parakite-dynamics.js';
+import {rotationalFlightSnapshot,rotateFlightVector} from './rotational-flight.js';
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -144,16 +147,72 @@ export function wingAccel(s,input,config){
 /** input: steer -1..1 (positive right), push 0..1 (pedal; in the air the speed bar), brake 0..1
  * (brake, back-pedal; in the air the flare), dig 0..1 (press down), tuck 0..1, jump (an edge),
  * stick [x, y] (world direction asked for, for the tumble). */
+const speedWings=new WeakMap();
+/** The speed wing on the rotational (Speedflying) solver: the parakite's settings with this
+ * wing's own size and trim. Its sink comes from the glide ratio so trim glide stays 3.2; the
+ * shared masses, lines and stall come from flight.json's coupled rules.
+ * ponytail: one pilot mass (rider plus unicycle) on foot and riding, and the rider's freeride
+ * drag area for the pilot body; split them if foot flight needs its own feel. */
+export function speedWingModel(config,flight){
+  if(speedWings.get(config.wing)?.flight!==flight){
+    const w=config.wing,{label,span_m,chord_m,arc_m,canopy_height_m,trim_mps}=w;
+    speedWings.set(config.wing,{flight,model:wingPrototype({...flight.modes.parakite,label,span_m,chord_m,arc_m,canopy_height_m,trim_mps,sink_mps:trim_mps/w.glide},
+      {...flight.coupled,pilot_mass_kg:config.unicycle.mass_kg,pilot_drag_area_m2:config.unicycle.cda_m2})});
+  }
+  return speedWings.get(config.wing).model;
+}
+
+const dropWing=s=>{delete s.wingRotation;delete s.wingHandles;delete s.wingShift;delete s.wingLift;return s;};
+
+/** Steps freeride. With the wing out and `world.flight` (flight.json) given, the speed wing flies
+ * on the rotational solver: its pull on the rider is the wing's acceleration (the whole solver
+ * acceleration in free air, the line pull on the ground), freeride moves the body as ever, and
+ * the solver's rider is then pinned to where freeride put him. Without `world.flight`, or with
+ * wing.solver 'simple', the wing is wingAccel's point-mass formula. */
 export function stepFreeride(state,input,dt,config,world){
+  if(!state.wing||!world.flight||config.wing.solver==='simple'){
+    const s=stepFreerideBody(state,input,dt,config,world,null);
+    return state.wingRotation&&!s.wing?dropWing(s):s;
+  }
+  const model=speedWingModel(config,world.flight),{rules}=model,g=config.gravity_mps2,m=rules.pilot_mass_kg;
+  const hang=st=>[st.x,st.y,st.z+rules.harness_height_m];
+  const v=[state.vx,state.vy,state.vz],flat=Math.hypot(v[0],v[1]);
+  const before=state.wingRotation??model.initial(hang(state),{heading:flat<.5||v[0]*Math.cos(state.heading)+v[1]*Math.sin(state.heading)<0?state.heading:Math.atan2(v[1],v[0]),velocity:v,alignToVelocity:true});
+  const steer=clamp(input.steer||0,-1,1);
+  const handles=mixParakiteHandles(state.wingHandles??[.45,.45],model.turnRules,clamp((input.brake||0)-(input.push||0),-1,1),steer,0,0,dt);
+  const wingShift=pilotWeightShift(state.wingShift??0,steer,model.turnRules,dt);
+  const flown=stepParakitePrototype(before,model,dt,{controls:{handles:[handles[1],handles[0]],steer:wingShift}});
+  const {pilot,lines}=rotationalFlightSnapshot(flown,model.rig);
+  const ground=lines.reduce((sum,line)=>sum.map((value,i)=>value+line.forceOnPilot[i]/m),[0,0,0]);
+  const air=[0,1,2].map(i=>(pilot.velocity[i]-before.pilot.velocity[i])/dt+(i===2?g:0));
+  const left=rotateFlightVector(before.wing.orientation,[0,1,0]);
+  const s=stepFreerideBody({...state,bank:Math.asin(clamp(left[2],-1,1))},input,dt,config,world,{ground,air});
+  // Pin the solver's rider to freeride's body and book the change as contact work, as flight's
+  // updateRotationalContact does. In free air the wing moves with him (the gap is only the two
+  // integrators' difference); held by the ground, a rail or a tumble, only he is held and the
+  // lines take up the rest.
+  const free=!s.grounded&&!s.grind&&!s.tumble,shift=free?sub(hang(s),pilot.position):[0,0,0];
+  const energy=rotationalFlightSnapshot(flown,model.rig).energyJ;
+  const pinned={...flown,pilot:{...flown.pilot,position:hang(s),velocity:[s.vx,s.vy,s.vz]},
+    wing:{...flown.wing,position:flown.wing.position.map((value,i)=>value+shift[i])}};
+  const after=rotationalFlightSnapshot(pinned,model.rig).energyJ;
+  pinned.ledger={...flown.ledger,energyJ:after,contactWorkJ:(flown.ledger.contactWorkJ??0)+after-energy};
+  const up=rotateFlightVector(pinned.wing.orientation,[0,1,0]);
+  Object.assign(s,{wingRotation:pinned,wingHandles:handles,wingShift,wingLift:ground[2],bank:Math.asin(clamp(up[2],-1,1))});
+  if(free)s.lean=s.bank;
+  return s;
+}
+
+function stepFreerideBody(state,input,dt,config,world,rotational){
   const s={...state};s.event=null;s.impact=0;
   s.dig+=((clamp(input.dig||0,0,1))-s.dig)*Math.min(1,dt/config.dig.rise_s);
   s.grindCool=Math.max(0,s.grindCool-dt);
-  if(s.wing)s.bank+=(clamp(input.steer||0,-1,1)*config.wing.max_bank_rad-s.bank)*Math.min(1,dt*config.wing.bank_per_s);else s.bank*=Math.exp(-dt*4);
+  if(s.wing&&!rotational)s.bank+=(clamp(input.steer||0,-1,1)*config.wing.max_bank_rad-s.bank)*Math.min(1,dt*config.wing.bank_per_s);else if(!s.wing)s.bank*=Math.exp(-dt*4);
   if(s.tumble)return stepTumble(s,input,dt,config,world);
   if(s.grind)return stepGrind(s,input,dt,config,world);
   const g=config.gravity_mps2,u=config.unicycle,uni=s.mount==='unicycle';
   const steer=clamp(input.steer||0,-1,1),push=clamp(input.push||0,0,1),brake=clamp(input.brake||0,0,1),tuck=clamp(input.tuck||0,0,1);
-  const before=[s.x,s.y,s.z],aero=s.wing?wingAccel(s,input,config):[0,0,0];
+  const before=[s.x,s.y,s.z],aero=rotational?(s.grounded&&uni?rotational.ground:rotational.air):s.wing?wingAccel(s,input,config):[0,0,0];
   const cda=u.cda_m2*(1-tuck*(1-u.tuck_cda_fraction));
   if(s.grounded&&uni){
     const floor=floorAt(world,s.x,s.y,s.z),h=(x,y)=>floorAt(world,x,y,s.z).z;
@@ -202,7 +261,8 @@ export function stepFreeride(state,input,dt,config,world){
       s.grounded=false;s.airtime=0;
     }
   }else{
-    const V=Math.hypot(s.vx,s.vy,s.vz),drag=V>0?.5*config.air_density_kgpm3*cda*V/u.mass_kg:0;
+    // The rotational wing's acceleration already carries the rider's air drag.
+    const V=Math.hypot(s.vx,s.vy,s.vz),drag=V>0&&!rotational?.5*config.air_density_kgpm3*cda*V/u.mass_kg:0;
     s.vx+=(aero[0]-drag*s.vx)*dt;s.vy+=(aero[1]-drag*s.vy)*dt;s.vz+=(aero[2]-g-drag*s.vz)*dt;
     // Under the wing he faces where he flies; without it he can spin the unicycle.
     if(s.wing&&Math.hypot(s.vx,s.vy)>1)s.heading=Math.atan2(s.vy,s.vx);

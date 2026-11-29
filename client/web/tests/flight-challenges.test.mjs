@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {launchFlight,stepFlight,startFlightChallenge} from '../../../shared/activities/flight.js';
-const config=JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url)));
+// Challenge scoring logic, checked on the coupled solver's roll timing (3 s per side). The
+// rotational gliders reverse in about 4 s; see flight-rotational-wings for their turn tests.
+const pinCoupled=c=>({...c,modes:Object.fromEntries(Object.entries(c.modes).map(([k,m])=>[k,k==='parakite'?m:{...m,solver:'coupled'}]))});
+const config=pinCoupled(JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url))));
 const still={...config,thermals:[],wind:{speed_mps:0,gust_mps:0},weather:{soaring:{wind_scale:0,gust_scale:0,thermal_scale:0,turbulence_mps:0}}};
 const flat=()=>0,start=()=>({...launchFlight(still,'paraglider',{xy_m:[0,0],heading_deg:0},flat),z:1000});
 test('linked turns require real reversals and challenge scoring cannot alter physics',()=>{

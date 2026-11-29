@@ -8,6 +8,7 @@
  */
 import * as T from '../vendor/three.module.min.js';
 import {mergePrimitives} from './glb.js';
+import {rotateFlightVector} from '../../../shared/activities/rotational-flight.js';
 
 const G=9.81;
 
@@ -35,7 +36,7 @@ export function createFreerideRig(unicycleAsset,wingAsset,config,flightAttachmen
   // When he goes down the unicycle carries on by itself, then lies where it fell.
   const loose={on:false,p:new T.Vector3(),v:new T.Vector3(),yaw:0,lean:0,side:1,spin:0};
   const v3=()=>new T.Vector3(),seat=new T.Vector3(),hips=new T.Vector3(),pedalWorld={L:new T.Vector3(),R:new T.Vector3()};
-  let wheelAngle=0;
+  let wheelAngle=0;const wingBasis=new T.Matrix4();
   /** pose: the freeride state plus {scale, unicycle, wing, down, hips (world, for the wing when
    * he is not seated), height(x, y) in core axes}. Returns {seat, pedals} in world space while he rides. */
   function update(dt,pose){
@@ -67,7 +68,14 @@ export function createFreerideRig(unicycleAsset,wingAsset,config,flightAttachmen
     for(const [side,p] of Object.entries(pedals))pedalWorld[side].set(0,.07,-.025).add(p.mesh.position).applyMatrix4(body.matrixWorld);
     // The wing flies over his hips, banked into its turn, pitched back as it flares.
     wing.visible=!!pose.wing;
-    if(wing.visible){
+    if(wing.visible&&pose.wingRotation){
+      // The rotational speed wing: where the solver has it. Mesh axes are core left, up and
+      // forward; core (x, y, z) is three (x, z, -y). The group origin is the hang point.
+      const q=pose.wingRotation.wing.orientation,at=pose.wingRotation.wing.position;
+      const [l,u,f]=[[0,1,0],[0,0,1],[1,0,0]].map(axis=>{const v=rotateFlightVector(q,axis);return new T.Vector3(v[0],v[2],-v[1]);});
+      wingBasis.makeBasis(l,u,f);wing.quaternion.setFromRotationMatrix(wingBasis);
+      wing.position.set(at[0],at[2],-at[1]).addScaledVector(u,-(config.wing.canopy_height_m-flightAttachment[1]));wing.scale.setScalar(s);
+    }else if(wing.visible){
       hips.copy(shown?seat:pose.hips??seat);
       wing.position.copy(hips);wing.scale.setScalar(s);
       wing.rotation.set(-(pose.flare??0)*.25-(pose.airborne?.1:0),pose.heading+Math.PI/2,(pose.bank??0)*.8);

@@ -4,7 +4,10 @@ import {readFileSync} from 'node:fs';
 import {launchFlight,stepFlight} from '../../../shared/activities/flight.js';
 import {constrainSuspension,initializeCoupled,stepCoupled,pilotBasis} from '../../../shared/activities/coupled-flight.js';
 
-const config=JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url)));
+// These tests measure the coupled solver's own mechanics (point-mass ledger, line projection):
+// pin the gliders to it.
+const pinCoupled=c=>({...c,modes:Object.fromEntries(Object.entries(c.modes).map(([k,m])=>[k,k==='parakite'?m:{...m,solver:'coupled'}]))});
+const config=pinCoupled(JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url))));
 const G=9.81,flat=()=>0,site={xy_m:[0,0],heading_deg:0,clearance_m:1800};
 const modes=Object.keys(config.modes),rules=config.coupled;
 const still={...config,ceiling_m:1e6,world_limit_m:1e6,thermals:[],wind:{speed_mps:0,gust_mps:0},
@@ -132,7 +135,7 @@ test('120 and 240 Hz control updates and smaller force steps preserve ordinary t
 test('cell pressure lags: a lost charge outlasts its tick, refills, and leaves full-pressure lift untouched',async()=>{
  const {cellLiftFactor,cellPressureTarget}=await import('../../../shared/activities/coupled-flight.js'),{launchFlight,stepFlight}=await import('../../../shared/activities/flight.js'),{readFileSync}=await import('node:fs');
  const source=JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url))),c=source.coupled,flat=()=>0;
- const rules={...source,thermals:[],wind:{speed_mps:0,gust_mps:0},weather:{trial:{wind_scale:0,gust_scale:0,thermal_scale:0,turbulence_mps:0}}};
+ const rules=pinCoupled({...source,thermals:[],wind:{speed_mps:0,gust_mps:0},weather:{trial:{wind_scale:0,gust_scale:0,thermal_scale:0,turbulence_mps:0}}});
  assert.equal(cellLiftFactor(1,c),1);assert.ok(cellLiftFactor(.1,c)<cellLiftFactor(.5,c));
  assert.equal(cellPressureTarget(24,24,c.trim_alpha_rad,1,0,c),1,'trim is fully fed');assert.equal(cellPressureTarget(24,24,c.tuck_alpha_rad-.05,1,0,c),0,'a closed intake feeds nothing');
  let s=launchFlight(rules,'paraglider',{xy_m:[0,0],heading_deg:0,clearance_m:900},flat,'trial');

@@ -5,7 +5,9 @@ import {launchFlight,stepFlight,sampleAir} from '../../../shared/activities/flig
 import {flightInput} from '../src3d/flight-input.js';
 import {createAirCues} from '../src3d/air-cues.js';
 import {style} from '../src3d/style.js';
-const config=JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url)));
+// Legacy manoeuvre-key behaviour of the coupled solver; the rotational gliders ignore the key.
+const pinCoupled=c=>({...c,modes:Object.fromEntries(Object.entries(c.modes).map(([k,m])=>[k,k==='parakite'?m:{...m,solver:'coupled'}]))});
+const config=pinCoupled(JSON.parse(readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url))));
 const flat=()=>0,site={xy_m:[0,0],heading_deg:0};
 const still={...config,thermals:[],wind:{speed_mps:0,gust_mps:0},weather:{soaring:{wind_scale:0,gust_scale:0,thermal_scale:0,turbulence_mps:0}}};
 const start=(mode,rules=still)=>({...launchFlight(rules,mode,site,flat),z:1200,engine:0,throttle:0});

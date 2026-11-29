@@ -38,6 +38,19 @@ Cat Ronin's hakama hides most of the frame while he rides. The fallen unicycle s
 him when he remounts. Unreal has not adopted the freeride rules. No JSONL runtime log (the browser
 client has none).
 
+# Rotational wings — web v0.14.0, 2026-11-28
+
+The paraglider, paramotor and freeride speed wing fly on the Speedflying
+rotational solver: two rigid bodies on tension-only lines. Trim flight is as
+calm as before; held turns bank in proportion and a full held turn becomes a
+real spiral dive. There is no levelling assist and no manoeuvre key on the
+gliders. The paramotor's thrust acts on the pilot and can fly a loaded loop;
+the paraglider cannot loop. The speed wing keeps its 3.2 glide, and ground
+riding, rails and tumbles are unchanged. Speedflying is bit-identical.
+
+Not yet deep-reviewed or playtested by the owner. Known gaps are in the
+[results](../../docs/reviews/rotational-wings-2026-11-28.md).
+
 # Speedflying recovery — web v0.13.0, 2026-11-27
 
 Ronin can rotate independently when suspension support unloads during a collapse,

@@ -4,7 +4,7 @@
  */
 import {knockDirection} from './collision.js';
 import {stepCoupled,wingBasis,pilotBasis,coupledEnergy,mixParakiteHandles} from './coupled-flight.js';
-import {advanceRotationalParakite,rotationalBasis,updateRotationalContact} from './parakite-dynamics.js';
+import {advanceRotationalWing,rotationalBasis,updateRotationalContact} from './parakite-dynamics.js';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const approach=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-rate*dt));
 const wave=(x,y,z,t)=>Math.sin(x*.013+y*.009+t*.73+z*.005)*.55+Math.sin(x*.043-y*.031-t*1.87)*.3+Math.sin(y*.11+z*.07+t*3.1)*.15;
@@ -428,7 +428,7 @@ export function stepFlight(state,input,dt,time,config,windBearing,height,hitTest
   // Hold maneuver for greater weight-shift authority and a less damped roll.
   // Alternating turns carry roll through the centre; release progressively
   // damps the pendulum. No scripted rotation, impulse or energy award.
-  const rotational=s.mode==='parakite';
+  const rotational=mode.solver==='rotational';
   s.maneuver=approach(s.maneuver??0,!rotational&&input.maneuver?1:0,4,dt);
   const bankLimit=mode.max_bank_rad+(mode.maneuver_bank_rad-mode.max_bank_rad)*s.maneuver;
   const targetBank=turn*bankLimit+(s.mode==='paramotor'?s.engine*.045:0)+clamp(air.turbulence*.035,-.12,.12);
@@ -440,9 +440,18 @@ export function stepFlight(state,input,dt,time,config,windBearing,height,hitTest
   if(s.maneuver<.1)s.reversals=0;
   if(config.coupled){
     const airAt=position=>sampleAir(config,windBearing,{...s,x:position[0],y:position[1],z:position[2]},time,height);
-    if(rotational)
-      advanceRotationalParakite(s,config,dt,steer,position=>{const air=airAt(position);return [air.wx,air.wy,air.lift+(localLift?.(position)??0)];});
-    else stepCoupled(s,dt,config,airAt);
+    if(rotational){
+      // Gliders: assisted brakes pull handles above the 0.45 neutral; the
+      // speed bar releases both below it. Right first, as the solver reads them.
+      const handles=s.mode==='parakite'?undefined:[s.brakeRight,s.brakeLeft].map(b=>clamp(.45+.55*b-.45*s.accelerator));
+      advanceRotationalWing(s,config,dt,steer,position=>{const air=airAt(position);return [air.wx,air.wy,air.lift+(localLift?.(position)??0)];},
+        {handles,thrust:s.mode==='paramotor'&&config.propulsion?
+          {engine:s.engine,maxThrustN:config.propulsion.max_thrust_n,maxPowerW:config.propulsion.max_power_w}:undefined});
+    }else{
+      // A rotation saved under the other solver cannot seed the point masses.
+      if(s.rotation){delete s.rotation;delete s.coupled;}
+      stepCoupled(s,dt,config,airAt);
+    }
     s.turbulence=air.turbulence;
     if(!s.rotation&&s.maneuver>.5&&Math.abs(s.bank)>.72&&!s.stall)s.figure=(s.reversals??0)>0?'Wingover':'Spiral · release to recover';
   }else{
