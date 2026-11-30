@@ -71,6 +71,8 @@ import { createSnowSampler, createTrailSampler, createSurfaceSampler, createRide
 import { createTraction, createGrindIndex } from '../../../shared/activities/freeride.js';
 import { createFreerideRig } from './freeride-rig.js';
 import { createWalkHeight, walkSpawn } from '../../../shared/activities/walk.js';
+import { createWaterContacts, pawSource, meshSource } from './water-contact.js';
+import { createWaterRipples } from './water-ripples.js';
 import { setController, stageFlightGuide, command } from '../../../shared/npc/folk.js';
 import {createLoadingScreen,warmScene,finishGpu,nextPaint} from './loading.js';
 
@@ -307,6 +309,7 @@ export async function main() {
   // Corn lilies stand over the grass in the wet ground by the water (wet-meadow.js).
   const cornLilies=buildCornLilies(grassCover,ground);scene.add(cornLilies.mesh);
   const ecology=buildEcology({...habitats,plantings:[...habitats.plantings,...aquatic.plantings],deep_schools:aquatic.deep_schools,rafts:aquatic.rafts},meadowData,assets,ground,closeMeadow,renderer,(x,y,z)=>navigation.sampleEnvironment(x,y,z));scene.add(ecology.group);
+  ecology.group.getObjectByName('water_rings').visible=false;  // the live ripples draw the rings now
   // A footbridge's length is its asset's extent along its own +Z (shared/geometry/footbridge/build.py).
   const spans=placement.instances.filter(i=>i.kind==='footbridge').map(i=>{
     const box=new T.Box3();for(const p of assets[i.asset].primitives){p.geometry.computeBoundingBox();box.union(p.geometry.boundingBox.clone().applyMatrix4(p.local));}
@@ -437,7 +440,13 @@ export async function main() {
       return y;
     })});
   };
-  const soundscape=createSoundscape(habitats,treeSpots(placement.instances),chargeBytes,organoidVoice,{worldmap,rafts:aquatic.rafts}),cameraShake=new T.Vector3();
+  // Everything touching the water this frame (water-contact.js): the cat's paws, every wing, the animals.
+  const waterContacts=createWaterContacts(walkHeight.waterAt),pawContacts=pawSource(character.object);
+  const wingContacts=[...Object.entries(flightRig.wings).map(([name,w])=>meshSource(w.mesh,'wing.'+name)),
+    ...freerideRig.wing.children.filter(c=>c.isMesh).map(m=>meshSource(m,'wing.speed',{radius:.1}))];
+  // The contacts' live ripples and trails (water-ripples.js); they replace the ecology's drawn rings.
+  const waterRipples=createWaterRipples(renderer);
+  const soundscape=createSoundscape(habitats,treeSpots(placement.instances),chargeBytes,organoidVoice,{worldmap,rafts:aquatic.rafts,riverSurface,contacts:waterContacts}),cameraShake=new T.Vector3();
   // Tumble Hill: its props answer a katana blow (on the blade's swish) and a body running,
   // tumbling or rolling into them (shared/play/reactions.json).
   const play=createPlayProps({hill:tumbleHill,table:reactionTable,height:characterHeight,scene,cue:name=>soundscape.cue(name)});
@@ -913,7 +922,7 @@ export async function main() {
   // Read-only inspection hook used for repeatable visual/performance checks.
   const visibilityToggle=document.getElementById('visibility-spotlight'),adaptiveToggle=document.getElementById('adaptive');
   const playerVisibility=createPlayerVisibility(camera,renderer,[placements.group,forest.group,geology?.group,riverGranite.group,gorgeGranite.group,gondola.group].filter(Boolean),[placements.group,gondola.group]);
-  window.tumbler = { underwater, mirror:{get enabled(){return reflectionSelect.value!=='off';},set enabled(on){reflectionSelect.value=on?'layered':'off';},
+  window.tumbler = { underwater, waterContacts, waterRipples, mirror:{get enabled(){return reflectionSelect.value!=='off';},set enabled(on){reflectionSelect.value=on?'layered':'off';},
     get mode(){return reflectionSelect.value;},set mode(v){if(['off','mirror','layered'].includes(v))reflectionSelect.value=v;},layered,movers,probes:probeData,keep:mirrorKeep,get stats(){return reflectionSelect.value==='layered'?layered?.stats:mirror?.stats;},get target(){return mirror?.target;},get scale(){return mirror?.scale;},set scale(v){if(mirror)mirror.scale=v;},get reach(){return mirror?.reach;},set reach(v){if(mirror)mirror.reach=v;}},falls,organoid,tutor,parakiteTour,playerUI,setUiMode,arriveAt,places,startParakite,startParamotor,passTime,mountainMapStats,play,toTumbleHill,setTumbleMode, folk:folk.api,gondola,airCues,riverGranite,gorgeGranite,walkHeight,meadowAir,meadowWind,generators,startup,begin:beginGame,flightRig, distantTreeShadows, scene, camera, renderer, controls, navigation, character, firstPerson, paraSignals, paraPass, paraStreaks, soundscape, salvage, ride: { config: rideConfig, snowAt, surfaceAt, height: rideHeight, hitTest, worldmap, setActivity }, freeride: { config: freerideConfig, rig: freerideRig, grind, traction: freeTraction }, forest, treeShadows, cloudPass, actorShadows, ground, terrain, geology, speedflying, transition, forestFloor, forestSoil, ecology, closeMeadow, cornLilies, meadow, metrics, views, setView, setLight, provenance: {files:verifiedFiles}, stats: { terrain:terrain.stats,forest: forest.stats, meadow: meadow.stats, placements: placements.stats } };
   async function prepareFirstView(){
     presenting=false;startup.ready=false;startup.rendered=false;startup.playing=false;
@@ -929,7 +938,7 @@ export async function main() {
     // camera move interpolating between two scenes.
     const warmOptions={
       prepare(){
-        terrain.update(camera,canvas.height);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);updateShadow();
+        terrain.update(camera,canvas.height);water.userData.update?.(camera);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);updateShadow();
         meadowViewFocus(camera,ground,meadowFocus,player());meadow.update(camera,meadowFocus);closeMeadow.update(camera,meadowFocus);cornLilies.update(camera,meadowFocus);
         airCues.update(camera,0);ecology.update(camera,elapsed);sky.position.copy(camera.position);
         const wind=navigation.sampleEnvironment(camera.position.x,-camera.position.z,camera.position.y);
@@ -1105,7 +1114,10 @@ export async function main() {
     playerVisibility.update(character.object.position.clone().add(new T.Vector3(0,1.1*characterConfig.scale,0)),spotlight&&!organoid.active&&navigation.mode!=='orbit'&&navigation.mode!=='fly'&&navigation.view==='chase',characterConfig.scale,treePlay);
     underwater.update(Math.min(delta,50)/1000,{...lightPresets[lightName],name:lightName},canvas.height);soundscape.setUnderwater(underwater.depth);airCues.update(camera,Math.min(delta,50)/1000);meadowAir.update(Math.min(delta,50)/1000);
     generators.update(Math.min(delta,50)/1000);
-    terrain.update(camera,canvas.height);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);updateShadow(false,true);meadowViewFocus(camera,ground,meadowFocus,player());pressMeadow(player(),Math.min(delta,50)/1000);meadow.update(camera,meadowFocus);closeMeadow.update(camera,meadowFocus);cornLilies.update(camera,meadowFocus);visitors.update(Math.min(delta,50)/1000);play.update(Math.min(delta,50)/1000,camera,[...(onFoot?[onFoot]:[]),...folk.api.world.cats.filter(c=>c.body.mode==='walk').map(c=>({...c.body.state,radius:.25}))]);ecology.update(camera,elapsed);soundscape.update(camera,navigation,(kind,maxM,limit)=>ecology.nearby(kind,camera,maxM,limit),paraSignals.sample);updateFoley(Math.min(delta,50)/1000);
+    terrain.update(camera,canvas.height);water.userData.update?.(camera);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);updateShadow(false,true);meadowViewFocus(camera,ground,meadowFocus,player());pressMeadow(player(),Math.min(delta,50)/1000);meadow.update(camera,meadowFocus);closeMeadow.update(camera,meadowFocus);cornLilies.update(camera,meadowFocus);visitors.update(Math.min(delta,50)/1000);play.update(Math.min(delta,50)/1000,camera,[...(onFoot?[onFoot]:[]),...folk.api.world.cats.filter(c=>c.body.mode==='walk').map(c=>({...c.body.state,radius:.25}))]);waterContacts.begin(Math.min(delta,50)/1000);ecology.update(camera,elapsed,waterContacts);
+    if(navigation.mode!=='orbit'&&navigation.mode!=='fly'&&character.object.visible)pawContacts.report(waterContacts,characterConfig.scale);
+    for(const wing of wingContacts)wing.report(waterContacts);
+    waterContacts.end();waterRipples.update(Math.min(delta,50)/1000,camera,waterContacts.contacts);soundscape.update(camera,navigation,(kind,maxM,limit)=>ecology.nearby(kind,camera,maxM,limit),paraSignals.sample);updateFoley(Math.min(delta,50)/1000);
 
     // The canopy owns its view-focused tile budget and conservative wind bounds.
     const flight=navigation.state;

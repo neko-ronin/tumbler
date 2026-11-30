@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { Vector3, Matrix4, Texture } from '../vendor/three.module.min.js';
-import { buildTerrainGeometry, buildWater, buildWaterBodies, joinedRiver } from '../src3d/terrain.js';
+import { buildTerrainGeometry, buildWater, buildWaterBodies, joinedRiver, poolRiffle } from '../src3d/terrain.js';
 import { HeightGrid } from '../src3d/heights.js';
 import { parseGLB, applyImageBytes, mergePrimitives } from '../src3d/glb.js';
 import { buildTethers } from '../src3d/details.js';
@@ -74,7 +74,8 @@ test('the river is one ribbon from source to mouth, and beyond the block it lies
   for (let row = 0; row < p.count; row += 2) {
     const x = (p.getX(row) + p.getX(row + 1)) / 2, y = -(p.getZ(row) + p.getZ(row + 1)) / 2;
     if (Math.max(Math.abs(x), Math.abs(y)) < far.maxX / 2 + 112) continue;
-    assert.ok(far.sample(x, y) < p.getY(row) - 1, `river at ${x.toFixed(0)}, ${y.toFixed(0)} floats over its ground`);
+    // Riffles stand 0.8 m deep over their bars (shared/terrain/river_bed.py); uncarved ground would stand above the surface.
+    assert.ok(far.sample(x, y) < p.getY(row) - .5, `river at ${x.toFixed(0)}, ${y.toFixed(0)} floats over its ground`);
   }
 });
 
@@ -141,4 +142,52 @@ test('each tether runs from its mast top, up and against the wind, to the unders
     assert.ok(offset.y<-20*s,`${hull.tags[0]}: the tether meets the hull ${offset.y.toFixed(2)} m from its axis, not underneath`);
     assert.ok(offset.clone().setY(0).dot(upwind)>13*s,`${hull.tags[0]}: the tether meets the hull ${offset.clone().setY(0).dot(upwind).toFixed(2)} m upwind of its centre, not at its head`);
   });
+});
+
+test('the river alternates pools and riffles, closer together and stronger over granite', () => {
+  const line = Array.from({ length: 400 }, (_, i) => [i * 20, 0, 20]), halves = line.map(() => 40), metres = line.map((_, i) => i * 20);
+  const count = r => r.filter((v, i) => i && v > .3 && r[i - 1] <= .3).length;
+  const soil = poolRiffle(line, halves, metres), granite = poolRiffle(line, halves, metres, () => 1);
+  for (const v of [...soil, ...granite]) assert.ok(v >= 0 && v <= 1, 'riffle strength stays in 0..1');
+  assert.ok(soil.some(v => v < .05) && soil.some(v => v > .5), 'pools between riffles');
+  // 8 km at 80 m wide: one riffle per 6 widths (480 m) is about 16; granite's 3.5 widths about 28.
+  assert.ok(count(soil) >= 12 && count(soil) <= 20, `soil riffles ${count(soil)}`);
+  assert.ok(count(granite) > count(soil) * 1.4, `granite riffles ${count(granite)} vs soil ${count(soil)}`);
+});
+
+test('standing waves: the phase grows along the river at the local wavenumber, so crests keep their spacing', () => {
+  // Drawing k times metres-from-source multiplied every change in k by up to 33 km (2026-11-29 review).
+  const worldmap = JSON.parse(read('shared/world/worldmap.json'));
+  const river = buildWaterBodies(worldmap).find(m => m.name === 'river');
+  const wave = river.geometry.attributes.wave, channel = river.geometry.attributes.channel;
+  let checked = 0;
+  for (let row = 2; row < wave.count; row += 2) {
+    const ds = channel.getZ(row) - channel.getZ(row - 2), dPhase = wave.getX(row) - wave.getX(row - 2);
+    if (ds <= 0) continue;
+    const lo = Math.min(wave.getY(row), wave.getY(row - 2)), hi = Math.max(wave.getY(row), wave.getY(row - 2));
+    // Float32 holds a phase of up to about 2e5 rad to 0.016 rad: over a 20 m row step that is under 0.005 rad/m.
+    assert.ok(dPhase / ds >= lo - 5e-3 && dPhase / ds <= hi + 5e-3, `row ${row}: phase grows ${(dPhase / ds).toFixed(3)} rad/m, k ${lo.toFixed(3)}..${hi.toFixed(3)}`);
+    assert.equal(wave.getX(row), wave.getX(row + 1), 'both banks of a row share the phase');
+    checked++;
+  }
+  assert.ok(checked > 1000, 'rows checked');
+  for (let v = 0; v < wave.count; v++) assert.ok(wave.getY(v) >= 2 * Math.PI / 5 - 1e-6 && wave.getY(v) <= 2 * Math.PI / 1.1 + 1e-6, 'wavelength 1.1 to 5 m');
+});
+
+test('the drawn riffles stand over the terrain\'s riffles: client and shared/terrain/river_bed.py agree', async t => {
+  // The terrain's generator is private: the public tree has the client but not river_bed.py or the reach it reads.
+  const { existsSync } = await import('node:fs');
+  if (!existsSync(new URL('shared/terrain/river_bed.py', repo)) || !existsSync(new URL('shared/geometry/river-granite/reach.json', repo))) return t.skip('the terrain generator is not in this tree');
+  const { execFileSync } = await import('node:child_process');
+  const { joinedRiver, riverSpeeds, graniteWeight, poolRiffle } = await import('../src3d/terrain.js');
+  const worldmap = JSON.parse(read('shared/world/worldmap.json')), bounds = JSON.parse(read('shared/geometry/river-granite/reach.json')).bounds_xy_m;
+  const { line, widths } = joinedRiver(worldmap), { metres } = riverSpeeds(line, widths);
+  const ours = poolRiffle(line, widths, metres, graniteWeight(bounds));
+  let out;
+  try { out = execFileSync('python3.11', ['-c', 'import json,sys;sys.path.insert(0,".");from shared.terrain.river_bed import RiverBed;print(json.dumps(RiverBed.for_world(json.load(open("shared/world/worldmap.json"))).riffles))'], { cwd: new URL('../../../', import.meta.url) }).toString(); }
+  catch (error) { if (error.code === 'ENOENT') return t.skip('python3.11 is not installed'); throw error; }
+  const theirs = JSON.parse(out);
+  assert.equal(theirs.length, ours.length);
+  for (let i = 0; i < ours.length; i++) assert.ok(Math.abs(ours[i] - theirs[i]) < 1e-6, `riffle ${i}: client ${ours[i]} vs terrain ${theirs[i]}`);
+  assert.ok(ours.some(v => v > .5) && ours.some(v => v < .05), 'pools and riffles both present');
 });

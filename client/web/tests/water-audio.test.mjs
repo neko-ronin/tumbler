@@ -48,3 +48,34 @@ test('the swimmer splashes in, strokes, bubbles under and drips out',()=>{
  assert.ok(into('oscillator')>n+1,'bubbles under');
  n=into('oscillator');v.update(5,.016,at,{mode:'ground'},0);assert.equal(into('oscillator'),n+5,'drips on the way out');
 });
+
+test('the river sounds at the speed it is drawn at, down every reach and louder over riffles',async()=>{
+ const {joinedRiver,riverSpeeds}=await import('../src3d/terrain.js');
+ const c=fakeContext(),bus=c.createGain(),foley=c.createPanner(),river={level:c.createGain(),filter:c.createBiquadFilter(),panner:c.createPanner()};
+ const v=createWaterVoices(c,{bus,foley,river,buffer:{}},{worldmap,habitats:[],rafts:[]});
+ const {line,widths}=joinedRiver(worldmap),{speeds}=riverSpeeds(line,widths);
+ assert.ok(Math.min(...speeds)>=.9*.8-1e-9,'never the still 0.3 m/s the map computes for its level reaches');
+ // Past the block's east edge (x 2048), where the voice used to stop at the block's last point.
+ const far=line.findIndex(p=>p[0]>3000);v.update(1,.016,{x:line[far][0],y:line[far][1],z:line[far][2]+2},null,0);
+ assert.ok(Math.hypot(river.panner.positionX.value-line[far][0],-river.panner.positionZ.value-line[far][1])<40,'the voice stands on the downstream reach');
+ const pool=speeds.indexOf(Math.min(...speeds.slice(far))),riffle=speeds.indexOf(Math.max(...speeds.slice(far)));
+ const level=i=>{v.update(2+i,.016,{x:line[i][0],y:line[i][1],z:line[i][2]+2},null,0);return river.level.gain.value;};
+ assert.ok(level(riffle)>level(pool),'louder over a riffle than in a pool');
+});
+
+test('things touching the water are heard: a trace rises with speed and size, an entry splashes by how hard', () => {
+ const c = fakeContext(), bus = c.createGain(), foley = c.createPanner(), river = {level: c.createGain(), filter: c.createBiquadFilter(), panner: c.createPanner()};
+ let list = [];
+ const v = createWaterVoices(c, {bus, foley, river, buffer: {}}, {worldmap, habitats: [], rafts: [], contacts: {get contacts() { return list; }}});
+ const paws = (speed, phase = 'trace') => ['a', 'b'].map(id => ({id, kind: 'paw', phase, x: 1, y: 2, z: 20, r: .05, speed, impact: phase === 'entry' ? speed : 0, vx: speed, vy: 0}));
+ const level = () => c.nodes.filter(n => n.kind === 'gain' && n.outputs[0]?.kind === 'panner' && n.outputs[0].refDistance === 3)[0].gain.value;
+ list = paws(.5); v.update(1, .016, {x: 5000, y: 5000, z: 0}, null, 0); const slow = level();
+ list = paws(2); v.update(2, .016, {x: 5000, y: 5000, z: 0}, null, 0); const fast = level();
+ assert.ok(slow > 0 && fast > slow, `paw trace rises with speed (${slow} -> ${fast})`);
+ list = []; v.update(3, .016, {x: 5000, y: 5000, z: 0}, null, 0); assert.equal(level(), 0, 'silent once out of the water');
+ const bursts = () => c.nodes.filter(n => n.kind === 'source' && n.started).length;
+ const before = bursts(); list = paws(.3, 'entry'); v.update(4, .016, {x: 5000, y: 5000, z: 0}, null, 0);
+ assert.equal(bursts(), before + 2, 'each paw breaking the surface splashes');
+ list = paws(.3, 'entry'); v.update(4.05, .016, {x: 5000, y: 5000, z: 0}, null, 0);
+ assert.equal(bursts(), before + 2, 'but not again within 0.15 s');
+});

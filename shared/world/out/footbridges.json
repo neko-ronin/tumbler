@@ -279,6 +279,6 @@
   "shared/geometry/footbridge/build.py": "8e07bf64ca3592875c30dc6ffbff0a0e50ae2341f5dffb249a61d9e92170578a",
   "shared/geometry/gorge-granite/build.py": "ff747bd5967a28f72c35da8ce296b4cae07b397807f8a61edffee15537bdf1ef",
   "shared/world/worldmap.json": "3f1d645d5b97b6ca377babacd5a344dfc7ac6836aee34226cbd7b448b6cb9645",
-  "shared/world/out/heightmap.png": "1708cc788c3d5c72f4f5a24951706b2d56747c402c34bbb01b921be4bf5b9582"
+  "shared/world/out/heightmap.png": "57a6508d84ab40778d55d107512a9033585339cd4637daa26945a7344a45c24e"
  }
 }

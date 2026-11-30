@@ -38,6 +38,24 @@ Cat Ronin's hakama hides most of the frame while he rides. The fallen unicycle s
 him when he remounts. Unreal has not adopted the freeride rules. No JSONL runtime log (the browser
 client has none).
 
+# River, riverbed and water contacts — web v0.15.0, 2026-11-29
+
+Every river reach runs like a mountain river and keeps the water's original colours: at least 0.9 m/s,
+fastest in the middle, pools and riffles every few channel widths (closer over granite), standing waves
+over the riffles with some crests breaking. The bed under it is carved to match: pools up to 0.8 m
+deeper, riffle bars about 0.5 m deep that the cat can wade. The river's sound follows the same speed down
+its whole length. Trees that stood in the upstream river are gone.
+
+The water answers what touches it. Cat Ronin's paws, every wing (paraglider, parakite, paramotor, speed
+wing), ducks, dragonflies, fish and frogs report their contacts; a live ripple simulation around the
+camera turns them into rings, V wakes and a foam trail that fades over a few seconds, and near the
+camera the lake and river are fine meshes whose vertices ride the waves. Each contact is heard: a splash
+on breaking in by how hard, a trace that grows with speed, drips on leaving.
+
+Not yet seen in play: wings skimming the water (tested in code), and the contact sound (needs ears).
+Reviews: [river design](../../docs/reviews/water-design-2026-11-27/README.md),
+[water contacts](../../docs/reviews/water-contacts-2026-11-29/index.html).
+
 # Rotational wings — web v0.14.0, 2026-11-28
 
 The paraglider, paramotor and freeride speed wing fly on the Speedflying
