@@ -64,3 +64,10 @@ test('the game renders all healthy 60 Hz refreshes and caps faster displays at 6
   assert.ok(frames>=358&&frames<=361,`${hz} Hz rendered ${frames} frames over six seconds`);
  }
 });
+
+test('the 60 FPS cap does not discard real 60 Hz refreshes after a delayed callback',()=>{
+ const p=createFramePacer();
+ for(const time of [0,16.67,33.33,50,66.67,83.3,100,150,164.9,183.33,200]){
+  assert.equal(p.due(time),true,`eligible refresh at ${time} ms was discarded`);
+ }
+});

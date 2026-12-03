@@ -1,3 +1,24 @@
+# Frame pacing and control response — local candidate, 2026-11-28
+
+The latest pass reduces CPU work in the meadow wind field, layered reflections
+and forest ridge tests while matching the checked wind fields and visibility
+decisions. [Component timings and moving captures](../../docs/reviews/wind-reflection-submission-2026-11-28.md)
+
+The rendering continuation shares grass vertices across the original triangles
+and submits only changed tree instance ranges. The isolated ground grass pass
+measured 12.69 to 7.97 ms on Apple M2. A native WebGPU terrain-cluster fixture
+verified indirect drawing against CPU culling. The game still uses WebGL and
+the moving-play target remains open. [Rendering measurements and fixture](../../docs/reviews/grass-and-forest-submission-2026-11-28.md)
+
+The opening tour yields to movement or look after entry, and direct links prepare
+audio behind the loading journal. The browser also avoids repeated cloth,
+ridge-culling and reflection work. On Apple M2 at the default adaptive setting,
+the fixed valley view averaged 30.6 FPS. Walking and paramotor flight averaged
+15.2 and 14.1 FPS, so the moving-play target is open. The candidate is local.
+[Measurements and check coverage](../../docs/reviews/frame-control-optimization-2026-11-28.md)
+
+---
+
 # The journal is the door — 2026-11-12
 
 The load now stops on the journal at **The valley is ready.** with a meter that fills

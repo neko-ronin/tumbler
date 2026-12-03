@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import * as T from '../vendor/three.module.min.js';
-import {composeLayers,clusterIndex,encodeDistance,decodeDistance,packDistance,unpackDistance,probeUv,probeDirection,assembleProbe,PROBE_FACES,PROBE_FILE,BAKE_INPUTS,createSnapshot} from '../src3d/reflections.js';
+import {composeLayers,clusterIndex,encodeDistance,decodeDistance,packDistance,unpackDistance,probeUv,probeDirection,assembleProbe,PROBE_FACES,PROBE_FILE,BAKE_INPUTS,createSnapshot,lakeScreenFraction} from '../src3d/reflections.js';
 
 const root=new URL('../../../',import.meta.url);
 const SKY=[.5,.6,.9],CLIFF=[.4,.4,.38],TREE=[.05,.2,.08],RIDGE=[.6,.6,.62],WING=[.9,.2,.1];
@@ -11,6 +11,16 @@ const ssr=(state,colour=CLIFF,t=Infinity,more={})=>({state,colour,t,hidden:false
 const probe=(colour=RIDGE,t=Infinity)=>({hit:t<Infinity,colour,t});
 const none={colour:[0,0,0],alpha:0,t:Infinity},mover=t=>({colour:WING,alpha:1,t});
 const compose=(s,p,m)=>composeLayers({ssr:s,probe:p,movers:m,sky:SKY});
+
+test('lake coverage clips screen edges and the near plane before measuring area',()=>{
+ const camera=new T.PerspectiveCamera(90,1,1,100);
+ const bounds=(x0,z0,x1,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([x,z])=>new T.Vector4(x,-.5,z,1));
+ const area=box=>lakeScreenFraction(box,camera.projectionMatrix);
+ assert.ok(Math.abs(area(bounds(-2,-10,2,-5))-.0075)<1e-12);
+ assert.ok(Math.abs(area(bounds(-100,-10,100,1))-.225)<1e-12);
+ assert.equal(area(bounds(-10,2,10,20)),0);
+ assert.equal(area(bounds(20,-10,30,-5)),0);
+});
 
 test('a mover nearer than the reflected cliff shows; one behind it is hidden',()=>{
  assert.deepEqual(compose(ssr('hit',CLIFF,600),probe(),mover(400)).colour,WING);

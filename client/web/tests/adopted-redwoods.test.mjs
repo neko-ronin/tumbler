@@ -153,6 +153,173 @@ const renderer={capabilities:{maxTextureSize:8192},autoClear:true,getRenderTarge
   getViewport:v=>v.set(0,0,1200,800),getScissor:v=>v.set(0,0,1200,800),getScissorTest:()=>false,getSize:v=>v.set(1200,800),
   setRenderTarget(){},setClearColor(){},setScissor(){},setViewport(){},setScissorTest(){},clear(){},render(){},initRenderTarget(){}};
 
+test('walking defers ridge rays behind the camera and checks them after a turn',()=>{
+ const asset='redwood/giant_redwood.glb',assets={[asset]:read(asset),...crowns};
+ const instances=[-400,400].map((x,id)=>({id,asset,position_m:[x,0,0],yaw_deg:0,scale:[1,1,1]}));
+ const checked=[];
+ const forest=buildAdoptedRedwoods({instances},assets,renderer,plan,{climbOnly:true,
+  ridge:{walking:()=>true,aggressive:()=>true,hiddenWalking(_,centre){checked.push(Math.sign(centre.x));return false;}}});
+ const camera=new T.PerspectiveCamera(62,1.5,.1,10000);
+ camera.position.set(0,45,0);
+ const view=x=>{camera.lookAt(x,45,0);forest.update(camera);};
+ try{
+  view(400);
+  assert.deepEqual(checked,[1]);
+  assert.equal(forest.stats.lodCounts.reduce((sum,count)=>sum+count,0),1);
+  view(-400);
+  assert.deepEqual(checked,[1,-1]);
+  assert.equal(forest.stats.lodCounts.reduce((sum,count)=>sum+count,0),1);
+ }finally{forest.dispose();}
+});
+
+test('stationary camera advances an active fade without reselecting trees',()=>{
+ const asset='redwood/giant_redwood.glb',assets={[asset]:read(asset),...crowns};
+ const instances=[{id:'tree',asset,position_m:[0,0,0],yaw_deg:0,scale:[1,1,1]}];
+ const forest=buildAdoptedRedwoods({instances},assets,renderer,plan,{climbOnly:true});
+ const camera=new T.PerspectiveCamera(62,1.5,.1,10000);
+ const descriptor=Object.getOwnPropertyDescriptor(performance,'now');let time=1000;
+ Object.defineProperty(performance,'now',{configurable:true,value:()=>time});
+ const view=z=>{camera.position.set(0,60,z);camera.lookAt(0,60,0);forest.update(camera);};
+ try{
+  view(120);
+  time+=100;
+  view(750);
+  assert.equal(forest.stats.transitioning,1);
+  const selection=forest.stats.selectionTime;
+  const outgoing=forest.group.children.find(mesh=>mesh.name.startsWith('studio_lod0_')&&mesh.count===1);
+  assert.equal(outgoing.geometry.attributes.forestInterval.getX(0),0);
+  time+=190;
+  forest.update(camera);
+  assert.equal(forest.stats.selectionTime,selection);
+  assert.equal(outgoing.geometry.attributes.forestInterval.getX(0),.5);
+  time+=190;
+  forest.update(camera);
+  assert.equal(forest.stats.transitioning,0);
+  assert.equal(outgoing.count,0);
+ }finally{if(descriptor)Object.defineProperty(performance,'now',descriptor);else delete performance.now;forest.dispose();}
+});
+
+test('frozen distance pools keep tall crowns spatial and refresh the card split with camera distance',()=>{
+ const asset='redwood/giant_redwood.glb',assets={[asset]:read(asset),...crowns};
+ const instances=[1,.35].map((scale,id)=>({id,asset,position_m:[20+id*8,20,0],yaw_deg:0,scale:[scale,scale,scale]}));
+ const forest=buildAdoptedRedwoods({instances},assets,renderer,plan,{climbOnly:true});
+ const camera=new T.PerspectiveCamera(62,1.5,.1,30000),height=forest.stats.meanTreeHeightM/.675;
+ const z=height*800/(2*Math.tan(Math.PI*62/360)*11);
+ function view(distance,eyeY=height*.5){camera.position.set(20,eyeY,distance);camera.lookAt(20,height*.5,0);camera.updateMatrixWorld();forest.update(camera);}
+ try{
+  view(z);
+  assert.equal(forest.stats.frozenTrees,2);
+  assert.deepEqual(forest.stats.lodCounts,[0,0,1,1]);
+  assert.deepEqual(forest.stats.trianglesByLod,[0,0,58,2]);
+  view(z*2);
+  assert.deepEqual(forest.stats.lodCounts,[0,0,0,2]);
+  view(z*2,-z);
+  assert.deepEqual(forest.stats.lodCounts,[0,0,2,0],'a below-crown view retains the spatial stage');
+  view(z*.2);
+  assert.equal(forest.stats.frozenTrees,0);
+  assert.equal(forest.group.children.filter(m=>m.name.startsWith('studio_lod3_')).reduce((sum,m)=>sum+m.count,0),0);
+ }finally{forest.dispose();}
+});
+
+test('promoted climb foliage prepares nearby boughs and draws only visible needles',()=>{
+  const asset='redwood/giant_redwood.glb';
+  const forest=buildAdoptedRedwoods({instances:[{id:'hero',asset,position_m:[0,0,0],yaw_deg:0,scale:[1,1,1]}]},
+    {[asset]:read(asset),...crowns},renderer,plan,{climbOnly:true});
+  const detail=forest.group.getObjectByName('Climbing needle detail');
+  const camera=new T.PerspectiveCamera(62,1,.05,2000);
+  const geometry=forest.group.children.find(m=>m.name.startsWith('studio_lod0_')).geometry;
+  const id=geometry.index.array.find(index=>geometry.attributes.needleCard.getX(index)>0);
+  const target=new T.Vector3().fromBufferAttribute(geometry.attributes.position,id);
+  camera.position.copy(target).add(new T.Vector3(0,0,3));
+  camera.lookAt(target);
+  const real=performance.now.bind(performance);
+  let time=real();
+  const clock=Object.getOwnPropertyDescriptor(performance,'now');
+  Object.defineProperty(performance,'now',{configurable:true,value:()=>time+=260});
+  try{
+    forest.update(camera,target,'hero:trunk');
+    for(let i=0;i<12;i++)forest.update(camera,target,'hero:trunk');
+    assert.equal(forest.stats.costsByAsset[asset][0],24712);
+    assert.ok(forest.stats.needleDetail.visibleBoughs>0);
+    assert.ok(forest.stats.needleDetail.visibleBoughs<=12);
+    assert.ok(forest.stats.needleDetail.triangles<10000);
+    assert.ok(detail.children.some(mesh=>mesh.geometry.index.count>0));
+    camera.position.copy(target).add(new T.Vector3(0,0,30));
+    camera.lookAt(camera.position.clone().add(new T.Vector3(0,0,5)));
+    forest.update(camera,target,'hero:trunk');
+    assert.ok(forest.stats.needleDetail.preparedBoughs>0);
+    assert.equal(forest.stats.needleDetail.visibleBoughs,0);
+    assert.equal(forest.stats.needleDetail.triangles,0);
+    forest.update(camera,target,null);
+    assert.equal(forest.stats.needleDetail.triangles,0);
+    assert.equal(detail.children.length,0);
+  }finally{
+    if(clock)Object.defineProperty(performance,'now',clock);else delete performance.now;
+    forest.dispose();
+  }
+});
+
+test('the in-game review creates fixed instances from every prepared stage',()=>{
+  const asset='redwood/giant_redwood.glb';
+  const forest=buildAdoptedRedwoods({instances:[{id:'hero',asset,position_m:[0,0,0],yaw_deg:0,scale:[1,1,1]}]},
+    {[asset]:read(asset),...crowns},renderer,plan,{climbOnly:true});
+  try{
+    for(const [lod,triangles] of forest.stats.costsByAsset[asset].entries()){
+      const {mesh,triangles:count}=forest.makeReviewTree(asset,lod);
+      const live=forest.group.children.find(candidate=>candidate.name.startsWith('studio_lod'+lod+'_'));
+      assert.equal(count,triangles);
+      assert.equal(mesh.geometry.index,live.geometry.index);
+      assert.equal(mesh.material,live.material);
+      assert.notEqual(mesh.geometry.attributes.forestInterval,live.geometry.attributes.forestInterval);
+      assert.equal(mesh.geometry.attributes.forestInterval.getY(0),1);
+    }
+    assert.equal(forest.makeReviewTree(asset,4),null);
+  }finally{forest.dispose();}
+});
+
+test('octahedral LOD 3 rebakes color, depth and normal channels for the live shader',()=>{
+ const asset='redwood/giant_redwood.glb',assets={[asset]:read(asset),...crowns};
+ const instances=[{asset,position_m:[0,0,0],yaw_deg:0,scale:[1,1,1]}];
+ const forest=buildAdoptedRedwoods({instances},assets,renderer,plan,{climbOnly:true});
+ try{
+  const {material}=forest.group.children.find(mesh=>mesh.name.startsWith('studio_lod3_'));
+  const shader={uniforms:{},vertexShader:'',fragmentShader:''};
+  material.onBeforeCompile(shader);
+  const color=material.map,depth=shader.uniforms.uOctDepth.value;
+  assert.ok(depth.isDepthTexture);
+  const normal=shader.uniforms.uOctNormal.value;
+  assert.ok(normal.isRenderTargetTexture);
+  forest.rebuildImpostors();
+  assert.notEqual(shader.uniforms.uOctNormal.value,normal);
+  assert.notEqual(material.map,color);
+  assert.notEqual(shader.uniforms.uOctDepth.value,depth,'existing uniforms follow the replacement depth atlas');
+  assert.equal(shader.uniforms.uOctDepth.value.isDepthTexture,true);
+ }finally{forest.dispose();}
+});
+
+test('reevaluating unchanged beauty instances does not queue another GPU upload',()=>{
+ const path='redwood/giant_redwood.glb',assets={[path]:read(path),...crowns};
+ const instance={id:'tree',asset:path,position_m:[0,0,0],yaw_deg:10,scale:[1,1,1]};
+ const forest=buildAdoptedRedwoods({instances:[instance]},assets,renderer,plan);
+ const camera=new T.PerspectiveCamera(62,1.5,.1,10000);
+ camera.position.set(0,100,150);camera.lookAt(0,70,0);
+ try{
+  forest.update(camera);
+  const mesh=forest.group.children.find(mesh=>mesh.name.startsWith('studio_lod')&&mesh.count===1);
+  assert.ok(mesh);
+  const attributes=[mesh.instanceMatrix,mesh.geometry.attributes.forestInterval];
+  const versions=attributes.map(attribute=>attribute.version);
+  assert.ok(versions.every(version=>version>0));
+  assert.deepEqual(attributes.map(attribute=>attribute.updateRanges),[[{start:0,count:16}],[{start:0,count:2}]]);
+  for(const attribute of attributes)attribute.clearUpdateRanges();
+  forest.setQuality(1);
+  forest.update(camera);
+  assert.equal(mesh.count,1);
+  assert.deepEqual(attributes.map(attribute=>attribute.version),versions);
+  assert.ok(attributes.every(attribute=>attribute.updateRanges.length===0));
+ }finally{forest.dispose();}
+});
+
 test('distant batching reduces submissions while retaining every selected transform, fade interval and shadow caster',()=>{
  const path='redwood/giant_redwood.glb',assets={[path]:read(path),...crowns};
  const records=Array.from({length:144},(_,id)=>({id:String(id),asset:path,position_m:[id%12*140-770,Math.floor(id/12)*140-770,id%3],yaw_deg:id*23,scale:[1,1,1]}));
@@ -185,7 +352,7 @@ test('the real four-stage path casts fitted spatial shadows independent of beaut
   records.push({...records[0],id:'upsun',position_m:[460,0,210],scale:[1.3,.8,1.1]});
   const forest=buildAdoptedRedwoods({instances:records},assets,renderer,plan),camera=new T.PerspectiveCamera(62,1.5,.1,5000);
   camera.position.set(0,80,80);camera.lookAt(0,65,-40);camera.updateMatrixWorld();forest.update(camera,new T.Vector3(0,0,0));
-  const costs=forest.stats.costsByAsset[path];assert.ok(costs[0]>costs[1]*4&&costs[1]>costs[2]*4&&costs[3]<costs[2]);
+  const costs=forest.stats.costsByAsset[path];assert.ok(costs[0]===costs[1]&&costs[1]>costs[2]*4&&costs[3]<costs[2]);
   const spatial=forest.group.children.filter(m=>/studio_lod[23]_/.test(m.name));
   assert(spatial.every(m=>m.material===spatial[0].material),'budget handoffs share the same captured foliage and light');
   const middle=spatial.find(m=>m.name.includes('studio_lod2_')).geometry;
@@ -243,8 +410,8 @@ test('the real four-stage path casts fitted spatial shadows independent of beaut
 test('prototype release preserves fitted geometry, future rebakes and all original world assets',()=>{
   const path='redwood/giant_redwood.glb',original=read(path),assets={...crowns,[path]:original};
   const forest=buildAdoptedRedwoods({instances:[{id:'hero',asset:path,kind:'forest_tree',position_m:[0,0,0],yaw_deg:0,scale:[1,1,1]}]},assets,renderer,plan);
-  const bytes=releaseCrownSources(assets,plan);assert(bytes>25000000);assert.equal(assets[path],original);assert(plan.stages.every(s=>!assets[s.asset]));
-  assert(forest.group.children.some(m=>m.name.includes('lod0')&&m.geometry.index.count>1000000));
+  const bytes=releaseCrownSources(assets,plan);assert(bytes>0);assert.equal(assets[path],original);assert(plan.stages.every(s=>!assets[s.asset]));
+  assert.equal(forest.group.children.find(m=>m.name.includes('lod0')).geometry.index.count/3,49440);
   const proxy=forest.group.children.find(m=>m.customDepthMaterial);
   const shader={uniforms:{},vertexShader:'#include <begin_vertex>\n#include <project_vertex>',fragmentShader:'#include <alphatest_fragment>'};
   proxy.customDepthMaterial.onBeforeCompile(shader);

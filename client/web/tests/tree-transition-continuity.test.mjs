@@ -1,7 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {allocateTreeLods,treeTransitionDraws,TREE_FADE_MS} from '../src3d/tree-budget.js';
+import {allocateTreeLods,treeTransitionDraws,CLIMB_TREE_BUDGETS,TREE_FADE_MS} from '../src3d/tree-budget.js';
 const weights=(result,tree)=>{const w=[0,0,0,0];for(const d of result.draws)if(d.tree===tree)w[d.lod]+=d.hi-d.lo;return w;};
+
+test('only the currently climbed tree submits LOD 0, including during a handoff',()=>{
+ const a={id:0,priority:900,pixels:900,clearance:2,previous:-1,costs:[400,50,10,6,2]};
+ const b={...a,id:1,priority:500};
+ const distant={...a,id:2,pixels:4,clearance:10000,priority:4};
+ const step=now=>treeTransitionDraws(allocateTreeLods([a,b,distant],CLIMB_TREE_BUDGETS),CLIMB_TREE_BUDGETS,now);
+ const full=result=>result.draws.filter(draw=>draw.lod===0).map(draw=>draw.tree.id);
+ assert.deepEqual(full(step(0)),[]);
+ assert.equal(distant.previous,4);
+ const underside={...distant,previous:-1,belowImpostor:true};
+ assert.equal(allocateTreeLods([underside],CLIMB_TREE_BUDGETS).result[0].lod,3);
+ a.climbing=true;
+ assert.deepEqual(full(step(16)),[0]);
+ a.climbing=false;b.climbing=true;
+ const switched=step(32);
+ assert.deepEqual(full(switched),[1]);
+ assert.equal(switched.draws.filter(draw=>draw.tree===a).reduce((sum,draw)=>sum+draw.hi-draw.lo,0),1);
+ b.climbing=false;
+ assert.deepEqual(full(step(48)),[]);
+});
 const check=(trees,budgets,steps)=>{let prior;for(const [now,update]of steps){update?.();const result=treeTransitionDraws(allocateTreeLods(trees,budgets),budgets,now),ws=trees.map(t=>weights(result,t));
  for(const w of ws)assert.ok(Math.abs(w.reduce((a,b)=>a+b)-1)<1e-9);
  for(let lod=0;lod<3;lod++)assert.ok(result.used[lod]<=budgets[lod],`budget ${lod}`);
@@ -17,6 +37,23 @@ test('saturated middle meshes exchange priority without a one-frame cut',()=>{
 test('reversing an unfinished fade keeps the displayed coverage continuous',()=>{
  const a={id:0,priority:200,pixels:300,clearance:30,previous:-1,costs:[100,60,10,2]};
  check([a],[100,60,20],[[0],[33,()=>a.pixels=30],[66],[99],[132,()=>a.pixels=300],[165],[198],[231]]);
+});
+
+test('a reused allocation still promotes a tree after the outgoing resident releases its budget',()=>{
+ const a={id:0,priority:200,pixels:300,clearance:30,previous:-1,from:-1,costs:[100,60,10,2]};
+ const b={...a,id:1,priority:100};
+ const budgets=[0,60,20],trees=[a,b];
+ treeTransitionDraws(allocateTreeLods(trees,budgets),budgets,0);
+ b.priority=500;
+ const allocation=allocateTreeLods(trees,budgets);
+ const render=now=>treeTransitionDraws(allocation,budgets,now);
+ const start=render(16),middle=render(16+TREE_FADE_MS/2);
+ assert.deepEqual(weights(start,a),[0,1,0,0]);
+ assert.deepEqual(weights(middle,a),[0,.5,.5,0]);
+ assert.equal(b.previous,2);
+ render(16+TREE_FADE_MS);
+ assert.equal(b.previous,1);
+ assert.deepEqual(weights(render(16+2*TREE_FADE_MS),b),[0,1,0,0]);
 });
 
 import {treeTransitionBudgets} from '../src3d/tree-budget.js';

@@ -1,10 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {sampleAir} from '../../../shared/activities/flight.js';
+import {sampleAir,sampleHorizontalWind} from '../../../shared/activities/flight.js';
 import {createFixedAirSampler} from '../src3d/fixed-air.js';
 const config=JSON.parse(fs.readFileSync(new URL('../../../shared/activities/flight.json',import.meta.url)));
 const height=(x,y)=>120+Math.sin(x*.013)*35+Math.cos(y*.017)*19;
+
+test('horizontal meadow wind matches the full air sample using only local and upwind heights',()=>{
+ const {wind}=JSON.parse(fs.readFileSync(new URL('../../../shared/world/worldmap.json',import.meta.url)));
+ for(const bearing of [285,...Object.keys(wind.diurnal.phases).map(phase=>({...wind,phase}))])
+  for(const weather of Object.keys(config.weather))
+   for(const [x,y,z,time] of [[-234,817,40,0],[600,-250,250,17],[-1400,3500,2300,122]]){
+    const state={x,y,z,weather};
+    const {wx,wy,gust,intensity}=sampleAir(config,bearing,state,time,height);
+    let reads=0;
+    const horizontal=sampleHorizontalWind(config,bearing,state,time,(x,y)=>{reads++;return height(x,y);});
+    assert.deepEqual(horizontal,{wx,wy,gust,intensity});
+    assert.equal(reads,2,'only the local and upwind heights contribute to horizontal wind');
+   }
+});
 
 test('fixed wind queries reuse terrain while retaining current shared time and weather',()=>{
  let time=0,weather=Object.keys(config.weather)[0],queries=0;

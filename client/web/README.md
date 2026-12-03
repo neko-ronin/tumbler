@@ -38,6 +38,18 @@ Cat Ronin's hakama hides most of the frame while he rides. The fallen unicycle s
 him when he remounts. Unreal has not adopted the freeride rules. No JSONL runtime log (the browser
 client has none).
 
+# Meadow and forest rendering — web v0.16.0, 2026-12-02
+
+The meadow keeps dense curved blades near the camera. Simpler blades and
+crossed grass cards carry its texture farther out, and the close meadow skips
+clumps that are already fully faded. The forest reuses LOD selections while
+advancing fades each frame. Climbing adds visible needle detail on the active
+tree, and distant trees use relit octahedral impostors.
+
+Small lake views use the baked reflections. Larger views retain the live
+layers, including moving figures and clouds. Press and release Command on
+macOS to toggle the optional FPS counter.
+
 # River, riverbed and water contacts — web v0.15.0, 2026-11-29
 
 Every river reach runs like a mountain river and keeps the water's original colours: at least 0.9 m/s,

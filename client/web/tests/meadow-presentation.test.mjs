@@ -98,6 +98,25 @@ test('moving the close-meadow window preserves every root in the overlapping int
   }finally{close.mesh.geometry.dispose();close.mesh.material.dispose();}
 });
 
+test('the close meadow trims faded clumps without dropping the foreground or repacking within a cell',async()=>{
+  const {buildCloseMeadow}=await import('../src3d/groundcover.js');
+  const cover={covered:new Uint8Array(128*128).fill(1),resolution:128,quad:8,offsetX:-512,offsetY:-512};
+  const close=buildCloseMeadow(cover,{height:()=>40}),camera={position:new T.Vector3(0,43,0)},matrix=new T.Matrix4();
+  try{
+    close.update(camera,new T.Vector3(0,40,0));
+    assert.ok(close.mesh.count<3900,'fully faded clumps must not be submitted from the outer disk');
+    let foreground=0;
+    for(let i=0;i<close.mesh.count;i++){
+      close.mesh.getMatrixAt(i,matrix);
+      if(Math.hypot(matrix.elements[12],matrix.elements[14])<22)foreground++;
+    }
+    assert.ok(foreground>800,'dense foreground coverage is retained');
+    const version=close.mesh.instanceMatrix.version;
+    close.update(camera,new T.Vector3(5.99,40,-5.99));
+    assert.equal(close.mesh.instanceMatrix.version,version);
+  }finally{close.mesh.geometry.dispose();close.mesh.material.dispose();}
+});
+
 test('local leaves taper along curved centre lines with valid smooth normals and anchored bases',async()=>{
   const {buildMeadowPatch}=await import('../src3d/groundcover.js');
   const patch=buildMeadowPatch({close:true}),g=patch.geometry,leaves=new Map();
@@ -228,8 +247,11 @@ test('canopy tiles keep ground-tangent roots, respect the stamp and retain overl
 });
 
 test('nearest grass has separate narrow curved blades without a clump-wide carrier face',async()=>{
-  const {grassBladeGeometry}=await import('../src3d/grass-canopy.js'),g=grassBladeGeometry(),leaves=new Map();
+  const {grassBladeGeometry}=await import('../src3d/grass-canopy.js'),indexed=grassBladeGeometry(),g=indexed.toNonIndexed(),leaves=new Map();
   try{
+    assert.ok(indexed.index,'the canopy must share its blade vertices on the GPU');
+    assert.equal(indexed.attributes.position.count,24*5);
+    assert.equal(indexed.index.count,24*9);
     const p=g.attributes.position,r=g.attributes.bladeRoot,n=g.attributes.normal;
     for(let i=0;i<p.count;i++){
       const root=new T.Vector3().fromBufferAttribute(r,i),point=new T.Vector3().fromBufferAttribute(p,i),normal=new T.Vector3().fromBufferAttribute(n,i);
@@ -248,7 +270,22 @@ test('nearest grass has separate narrow curved blades without a clump-wide carri
       assert.ok(Math.hypot(tip.x-root.x,tip.z-root.z)>.1,'the silhouette bends along a curved centre line');
     }
     assert.ok(Math.max(...heights)-Math.min(...heights)>.3,'individual blades vary in height');
-  }finally{g.dispose();}
+  }finally{g.dispose();indexed.dispose();}
+});
+
+test('lighter grass blades keep all 24 roots, tip positions and tip colors',async()=>{
+  const {grassBladeGeometry}=await import('../src3d/grass-canopy.js');
+  const dense=grassBladeGeometry(),outer=grassBladeGeometry({simplified:true});
+  const point=(g,name,i)=>new T.Vector3().fromBufferAttribute(g.attributes[name],i).toArray();
+  try{
+    assert.equal(outer.index.count/3,24);
+    for(let blade=0;blade<24;blade++){
+      const near=blade*5,far=blade*3;
+      assert.deepEqual(point(outer,'bladeRoot',far),point(dense,'bladeRoot',near));
+      assert.deepEqual(point(outer,'position',far+2),point(dense,'position',near+4));
+      assert.deepEqual(point(outer,'color',far+2),point(dense,'color',near+4));
+    }
+  }finally{dense.dispose();outer.dispose();}
 });
 
 test('aerial grass reaches visible distant ground and culls by the actual camera projection',async()=>{
