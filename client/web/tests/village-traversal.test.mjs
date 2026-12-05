@@ -1,6 +1,6 @@
 // The tree village is walked, not only looked at: from each trunk's foot up its helix in stair
 // mode, off at every gallery spur, round to every balcony, and across every skybridge to the next
-// tree's deck. Plus the three ways off the treads: a vault, a jump and the handrail slide.
+// tree's deck. Plus the locked hop, and the three ways off the treads: a vault, a jump and the handrail slide.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -122,30 +122,40 @@ test('walking down the flight hands him back to the ground at its foot',()=>{
   assert.equal(s.mode,undefined,'and stays off the stair');
 });
 
-test('a jump tap across the handrail vaults it; a held press or a press up the flight jumps',()=>{
+test('a press with the stick out over the handrail vaults it; a press up or down the flight hops and stays on it',()=>{
   const tree=trees.find(t=>variant(t)==='village_tree');const rec=stairOf(tree);
-  const ready=()=>{let {s}=onStair(tree);s=climb(s,rec,10);for(let k=0;k<20;k++)s=stepMoves(s,{x:0,y:0},dt,walk,world);return s;};
-  // Tap: three frames of press with the stick out over the rail.
+  const ready=(at=10)=>{let {s}=onStair(tree);s=climb(s,rec,at);for(let k=0;k<20;k++)s=stepMoves(s,{x:0,y:0},dt,walk,world);return s;};
   let s=ready();const u=s.u,out=outward(s,rec);
-  for(let k=0;k<3;k++)s=stepMoves(s,{...out,jump:true},dt,walk,world);
-  s=stepMoves(s,{...out,jump:false},dt,walk,world);
+  s=stepMoves(s,{...out,jump:true},dt,walk,world);
   assert.equal(s.stairPhase,'vault');
   const rho0=Math.hypot(s.x-rec.matrix[12],s.y-rec.matrix[13]);let peak=s.z;
-  for(let t=0;s.mode==='stair'&&t<2;t+=dt){s=stepMoves(s,out,dt,walk,world);peak=Math.max(peak,s.z);}
+  for(let t=0;s.mode==='stair'&&t<2;t+=dt){s=stepMoves(s,{...out,jump:true},dt,walk,world);peak=Math.max(peak,s.z);}
   const [,,,ro]=rec.treads[Math.round(u)];
   assert.equal(s.mode,undefined);assert.equal(s.grounded,false,'over the rail and falling');
   assert.ok(Math.hypot(s.x-rec.matrix[12],s.y-rec.matrix[13])>ro+.5&&rho0<ro,'from the treads to beyond the handrail');
   assert.ok(peak>stairPoint(rec,u)[2]+.6,'the body clears the 1 m rail at the hips');
-  // Held: the same direction, held past tap_s, is an ordinary jump.
-  s=ready();
-  for(let k=0;k<Math.ceil(walk.stair.tap_s/dt)+2&&s.mode==='stair';k++)s=stepMoves(s,{...out,jump:true},dt,walk,world);
-  assert.equal(s.mode,undefined);assert.equal(s.jumpPhase,'airborne');assert.ok(s.vz>0&&s.stairPhase===undefined,'a jump, not a vault');
-  // A press with the stick up the flight jumps at once, and he lands back on the treads.
-  s=ready();
-  s=stepMoves(s,{...toward(s,stairPoint(rec,s.u+2)),jump:true},dt,walk,world);
-  assert.equal(s.jumpPhase,'airborne');
-  for(let t=0;t<2&&s.mode!=='stair';t+=dt)s=stepMoves(s,{x:0,y:0},dt,walk,world);
-  assert.equal(s.mode,'stair','back on the flight');
+  // A press with the stick up the flight hops: he never leaves stair mode, rises, and lands further up.
+  s=ready();const from=s.u;let rise=0,airborne=false;
+  for(let t=0;t<1.2;t+=dt){
+    const st=stepMoves(s,{...toward(s,stairPoint(rec,s.u+2)),jump:t<.05},dt,walk,world);
+    assert.equal(st.mode,'stair','locked to the flight through the hop');
+    if(st.stairPhase==='hop'){airborne=true;rise=Math.max(rise,st.z-stairPoint(rec,st.u)[2]);}
+    s=st;
+  }
+  assert.ok(airborne&&rise>.4,`hopped ${rise.toFixed(2)} m`);assert.equal(s.stairPhase,'walk');assert.ok(s.u>from+2,'carried up the flight');
+  // Down the flight too.
+  s=ready(30);const high=s.u;
+  for(let t=0;t<1;t+=dt)s=stepMoves(s,{...toward(s,stairPoint(rec,s.u-2)),jump:t<.05},dt,walk,world);
+  assert.equal(s.mode,'stair');assert.ok(s.u<high-2,'carried down');
+});
+
+test('a press with the stick out where the rail is open jumps off the flight',()=>{
+  const tree=trees.find(t=>variant(t)==='village_tree');const rec=stairOf(tree);
+  const open=rec.exits[0].tread;let {s}=onStair(tree);s=climb(s,rec,open-.5);
+  assert.ok(!rec.rail.spans.some(([a,b])=>s.u>=a&&s.u<=b),'at an opening');
+  s=stepMoves(s,{...outward(s,rec),jump:true},dt,walk,world);
+  assert.equal(s.mode,undefined);assert.equal(s.jumpPhase,'airborne');
+  const o=outward(s,rec);assert.ok(s.vx*o.x+s.vy*o.y>3,'outward, away from the bole');
 });
 
 test('the tuck slides him down the handrail while held',()=>{

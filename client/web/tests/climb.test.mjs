@@ -173,8 +173,8 @@ test('circling into a neighbouring collider stops there',()=>{
  assert.ok(max>Math.PI+.3&&max<1.5*Math.PI,`stopped at ${max.toFixed(2)} rad, short of the wall at ${(1.5*Math.PI).toFixed(2)}`);
 });
 
-test('contracts without walk.climb never climb',()=>{
- const {climb,...older}=walkConfig,w=world();let a=touching(),b=touching();
+test('contracts without walk.climb (or walk.wall) never climb',()=>{
+ const {climb,wall,...older}=walkConfig,w=world();let a=touching(),b=touching();
  for(let i=0;i<120;i++){a=stepMoves(a,{x:1,y:0},1/60,older,w);b=stepWalk(b,{x:1,y:0},1/60,older,w.height,w.hitTest);assert.deepEqual(a,b);}
 });
 

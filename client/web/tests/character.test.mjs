@@ -252,3 +252,19 @@ test('chained swings never bake the attack face into the ears: they come back to
  assert.ok(Math.abs(angle()-rest)<.02,`ear at rest ${rest.toFixed(3)} rad, after 20 swings ${angle().toFixed(3)} rad`);
  cat.dispose();
 });
+
+test('lookAt turns his head toward someone to one side, and lets go back to the clip', () => {
+  // Two of him on the same clock, one looking: the idle clip moves the head too, so compare against the twin.
+  const [c, twin] = [character(), character()];
+  const headOf = m => { let h = null; m.traverse(n => { if (!h && n.isBone && n.name === 'head') h = n; }); return h; };
+  const nose = k => { k.object.updateMatrixWorld(true); const f = new T.Vector3(0, 0, 1).applyQuaternion(headOf(k.model).getWorldQuaternion(new T.Quaternion())); return Math.atan2(-f.z, f.x); };
+  const gap = () => Math.atan2(Math.sin(nose(c) - nose(twin)), Math.cos(nose(c) - nose(twin)));
+  for (const k of [c, twin]) k.object.quaternion.setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI / 2);  // facing east
+  const step = n => { for (let i = 0; i < n; i++) for (const k of [c, twin]) k.update(1 / 30, 'idle', 0); };
+  step(10);
+  c.lookAt({ x: 1, y: 3, z: 1 });  // to his left (north)
+  step(60);
+  assert.ok(gap() > .6, `head turned ${gap().toFixed(2)} rad toward the left`);
+  c.lookAt(null);step(90);
+  assert.ok(Math.abs(gap()) < .02, `back to the clip (${gap().toFixed(3)} rad left over)`);
+});

@@ -50,6 +50,8 @@ import { createNavigation } from './navigation.js';
 import {createSalvageLayer} from './salvage.js';
 import { createCharacter } from './character.js';
 import { createFolkLayer } from './folk.js';
+import { createTagPresentation } from './tag-presentation.js';
+import { act, place } from './tag-moves.js';
 import { createOrganoid } from './organoid-material.js';
 import { stageOrganoid } from './organoid-encounter.js';
 import { stageOrganoidTutor } from './organoid-tutor.js';
@@ -408,7 +410,9 @@ export async function main() {
   const salvage=maintenanceYardEnabled?createSalvageLayer({
     scene,panel:yardPanel,config:await fetchData('shared/activities/salvage.json'),height:walkHeight,hitTest,
   }):null;
-  const navigation=createNavigation(camera,canvas,controls,ground,playerFlight,worldmap,rig,hitTest,{config:rideConfig,surfaceAt,snowAt,height:rideHeight,rig:rideRig,meshes:rideMeshes},character,characterConfig,{freeride:{config:freerideConfig,rig:freerideRig,world:{height:rideHeight,traction:freeTraction,grind,hitTest,balance:balanceConfig,flight:flightConfig}},cameraPolicy,combatStun:()=>salvage?.state.stun>0,interact:player=>salvage?.interact(player),forestSpacingM:cameraSpacing.meanNearestM,walkHeight,floorHeight:walkHeight.floorHeight,characterHeight,balance:{config:balanceConfig,surfaceAt:balanceSurface},firstPersonEye:()=>firstPerson.eye,firstPersonCollar:()=>firstPerson.collarBounds,firstPersonBody:body=>firstPerson.update({...body,grips:[flightRig.getGripWorld(1,leftGrip),flightRig.getGripWorld(-1,rightGrip)],air:navigation.sampleEnvironment(body.state.x,body.state.y,body.state.z)}),onFlightChange:syncFlightUI,flightPresentation:(pose,view,dt,effects)=>{const sample=paraSignals.update(pose,navigation.sampleEnvironment(pose.x,pose.y,pose.z),dt,effects,view);paraStreaks.update(sample,camera,view,effects);return sample;},haptics:()=>document.getElementById('haptics').checked});
+  // The cat playing tag with him, for the camera's two-shot: set once the folk are up (below).
+  let tagPartner=()=>null;
+  const navigation=createNavigation(camera,canvas,controls,ground,playerFlight,worldmap,rig,hitTest,{config:rideConfig,surfaceAt,snowAt,height:rideHeight,rig:rideRig,meshes:rideMeshes},character,characterConfig,{tagPartner:()=>tagPartner(),freeride:{config:freerideConfig,rig:freerideRig,world:{height:rideHeight,traction:freeTraction,grind,hitTest,balance:balanceConfig,flight:flightConfig}},cameraPolicy,combatStun:()=>salvage?.state.stun>0,interact:player=>salvage?.interact(player),forestSpacingM:cameraSpacing.meanNearestM,walkHeight,floorHeight:walkHeight.floorHeight,characterHeight,balance:{config:balanceConfig,surfaceAt:balanceSurface},firstPersonEye:()=>firstPerson.eye,firstPersonCollar:()=>firstPerson.collarBounds,firstPersonBody:body=>firstPerson.update({...body,grips:[flightRig.getGripWorld(1,leftGrip),flightRig.getGripWorld(-1,rightGrip)],air:navigation.sampleEnvironment(body.state.x,body.state.y,body.state.z)}),onFlightChange:syncFlightUI,flightPresentation:(pose,view,dt,effects)=>{const sample=paraSignals.update(pose,navigation.sampleEnvironment(pose.x,pose.y,pose.z),dt,effects,view);paraStreaks.update(sample,camera,view,effects);return sample;},haptics:()=>document.getElementById('haptics').checked});
   const yardPlayer=()=>{
     const s=navigation.state;
     return navigation.mode==='walk'&&(!s?.mode||s.mode==='ground')?s:null;
@@ -433,6 +437,23 @@ export async function main() {
   // `sampleEnvironment`.
   const generators=buildGenerators({placement,assets,placements,config:generatorsConfig,air:(x,y,z)=>navigation.sampleEnvironment(x,y,z)});
   const folk=await createFolkLayer({fetchData,worldmap,placement,flightConfig,walkConfig:characterConfig.walk,height:walkHeight,ground:(x,y)=>ground.height(x,y),hitTest,gondola:gondolaLine,balance:{config:balanceConfig,surfaceAt:balanceSurface},assets,scene,camera,canvas});
+  // The game of tag (shared/npc/tag.js): the session and its cats, the cats on their way, and who the camera watches
+  // (the cat that is it, else the nearest one); null when there is no game and none coming.
+  const tagView=()=>{
+    const w=folk.api.world,t=w.tag,p=navigation.state;if(!p)return null;
+    // Where it is drawn: in a tag move, where the move has it (up on someone's head, rolling on).
+    const view=c=>{const m=t?.move&&act(t.move,c.id,folk.api.moveInfo,walkHeight),s=c.body.state;
+      return {id:c.id,name:c.name,x:m?m.x:s.x,y:m?m.y:s.y,z:m?m.z:s.z,height:c.height_m??1.4};};
+    const near=list=>list.slice().sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
+    const coming=near(w.cats.filter(c=>c.body.mode==='walk'&&c.activity==='chase'&&c.step?.kind==='go'&&c.step.to==='player').map(view));
+    const ended=w.tagLast&&w.time-w.tagLast.ended<1?w.tagLast:null;
+    if(!t)return coming.length||ended?{session:null,ended,it:null,cats:[],coming,partner:coming[0]??null,left:null,tags:0,count:null}:null;
+    const cats=t.cats.map(id=>view(w.cats.find(c=>c.id===id)));
+    // Who is it changes when the move has played out, as the rules flip it (the user's call, 2026-12-05).
+    return {session:t,it:t.it,cats,coming,partner:cats.find(c=>c.id===t.it)??near(cats)[0]??null,left:Math.max(0,t.until-w.time),tags:t.tags,
+      count:t.count&&w.time<t.count.until?t.count.id:null};
+  };
+  tagPartner=()=>tagView()?.partner??null;
   // Cabins run on the folk world's clock, so the cats ride in the cabins drawn.
   const gondola=createGondolaLayer({line:gondolaLine,scene,navigation,clock:()=>folk.api.world.time,panel:document.getElementById('gondola-panel')});
   const [organoidConfig,organoidMaterial,organoidMesh,organoidLow,organoidHigh,organoidCues,organoidVoice]=await Promise.all([
@@ -501,6 +522,42 @@ export async function main() {
     if(name!=='impact'){const ahead=[s.x+Math.cos(heading),s.y+Math.sin(heading)];
       play.clippings(from,heading,{grass:coverAmount(grassCover,...ahead),fern:forestFloor.coverAt(ahead[0],ahead[1],s.z)},name!=='swish');}}};
   const foleyEvents=createFoleyEvents(name=>soundscape.cue(name));
+  // Tag, voiced: the cat's own call (the accepted Meow Cat #2 recording, varied per moment), his breath, and a soft signal.
+  // The spotlight's second opening, to the cat playing tag.
+  let tagSight=null;const tagSightAt=new T.Vector3();
+  // Tag voices: every one is the accepted Meow Cat #2 recording, sliced, bent and warbled (audio.js meow), and Ronin's
+  // own effort cues. The scuffles are played for comedy. Not yet reviewed by ear: docs/design/CHARACTER-AUDIO.md.
+  const tagShow=createTagPresentation({scene,camera,parent:canvas.parentElement,sound(kind,at,detail){
+    const m=(o)=>soundscape.meow(at,o),chirp=(o={})=>m({offset:0,length:.18,rate:1.45,gain:.55,...o});
+    if(kind==='coming')m({rate:1.04,gain:.6});
+    else if(kind==='start')m({rate:1.08,gain:.7});
+    else if(kind==='joining')chirp({gain:.4});
+    else if(kind==='join'){chirp();chirp({delay:.16,rate:1.6,gain:.45});}
+    else if(kind==='taunt')m({rate:1.12,gain:.45});
+    else if(kind==='you_it'){soundscape.cue('tag_it');}
+    else if(kind==='them_it'){soundscape.cue('tag_free');}
+    else if(kind==='quit')m({rate:.78,gain:.5,bend:[.82,.74,.6]});  // a long, deflating sigh
+    else if(kind==='end')m({rate:.9,gain:.6});
+    else if(kind==='tag'){
+      const {move,player,victim}=detail,ronin=detail.tagged==='player';
+      if(move==='tap'){chirp({rate:1.3,length:.28});if(ronin)soundscape.cue('grunt1');}
+      else if(move==='bump')m({offset:.05,length:.3,bend:[.95,1.25],gain:.6});
+      else if(move==='pounce'){m({length:.45,bend:[1,1.5],gain:.7});if(ronin)soundscape.cue('grunt2');}
+      else if(move==='tumble'){
+        // A scrap: chopped mrr-mrr-mrrs at all pitches, then one long, wobbling yowl as they roll.
+        [1.6,.85,1.45,.8,1.7,.95].forEach((rate,i)=>m({offset:.06*i,length:.1,rate,gain:.6,delay:.07*i}));
+        soundscape.meow(victim,{rate:.62,bend:[.62,.5,.88],vibrato:{hz:7,depth:.08},gain:.7,delay:.5});
+        if(player)['grunt1','grunt2','grunt1'].forEach((c,i)=>setTimeout(()=>soundscape.cue(c),300+i*380));
+      }else if(move==='head_bite'){
+        // The kitten's nom-nom-nom on top, and below a yowl that flaps along with the arms.
+        [0,.17,.34,.9,1.07].forEach(d=>m({offset:.02,length:.08,rate:1.9,gain:.5,delay:.55+d}));
+        if(ronin)['grunt2','grunt1','grunt2','grunt1'].forEach((c,i)=>setTimeout(()=>soundscape.cue(c),600+i*330));
+        else soundscape.meow(victim,{rate:.75,bend:[.8,.6,.9,.55],vibrato:{hz:9,depth:.13},gain:.7,delay:.6});
+      }
+    }
+  }});
+  // A tag move with the player in it: he is held still while it is acted out (tag-moves.js), then left where it ends.
+  let tagHold=null;
   // Interpret existing physical/stamped facts; never infer a material from color.
   // Unclassified bare ground uses a restrained earth/grit texture, not a new world tag.
   function footstepSurface(s){
@@ -1028,6 +1085,8 @@ export async function main() {
     if(who&&(!pressed.length||Math.hypot(who.x-pressed[0].x,who.y-pressed[0].y)>.45)){pressed.unshift({x:who.x,y:who.y,z:who.z,at:pressClock});pressed.length=Math.min(pressed.length,3);}
     slots[0].set(who?.x??0,who?.z??-1e4,-(who?.y??0),who?1:0);
     for(let i=0;i<3;i++){const p=pressed[i];slots[i+1].set(p?.x??0,p?.z??-1e4,-(p?.y??0),p?Math.max(0,1-(pressClock-p.at)/2.5)*.8:0);}
+    // A tumble's dust puff stirs the grass where it rolls (tag-presentation.js gust()), in the oldest foothold's slot.
+    const puff=tagShow.gust();if(puff)slots[3].set(puff.x,puff.z,-puff.y,puff.w*1.2);
   };
   const meadowFocus=meadowViewFocus(camera,ground,undefined,player());meadow.update(camera,meadowFocus);closeMeadow.update(camera,meadowFocus);cornLilies.update(camera,meadowFocus);
 
@@ -1249,11 +1308,26 @@ export async function main() {
     gondola.update();
     const tourFoot=navigation.mode==='walk'&&navigation.state?.mode!=='climb'&&navigation.state?.mode!=='swim'?navigation.state:null;
     parakiteTour.update(Math.min(delta,50)/1000,tourFoot);
+    const tagMove=navigation.mode==='walk'&&!navigation.state?.mode?folk.api.world.tag?.move:null;
+    const tagPose=tagMove?act(tagMove,'player',folk.api.moveInfo,walkHeight):null;
+    // Awake throughout: a move acted over his seated idle reads as a heap on the ground.
+    if(tagPose){if(!tagHold)navigation.suspend(true);tagHold=tagMove;character.wake();character.pose(tagPose.bones);}
     if(!organoid.active&&!parakiteTour.cinematic)navigation.update(Math.min(delta,50)/1000);
+    if(tagPose){
+      const s=navigation.state;s.x=tagPose.x;s.y=tagPose.y;s.vx=0;s.vy=0;s.speed=0;
+      place(character.object,tagPose,folk.api.moveInfo.player.hip_m*characterConfig.scale);
+    }else if(tagHold){
+      const held=tagHold,land=held.land.player,s=navigation.state;tagHold=null;navigation.suspend(false);
+      if(land&&s){const z=walkHeight(land[0],land[1]);s.x=land[0];s.y=land[1];if(Number.isFinite(z))s.z=z;
+        const yaw=held.yaw?.player;if(Number.isFinite(yaw)){s.heading=yaw;character.object.quaternion.setFromAxisAngle(character.object.up,yaw+Math.PI/2);}}
+    }
+    // Overlays (labels, markers) project points through the camera before the render would refresh its matrices.
+    camera.updateMatrixWorld();
     playerUI.hold();
     salvage?.update(Math.min(delta,50)/1000,yardPlayer(),{active:!navigation.suspended&&!organoid.active&&!parakiteTour.cinematic});
     const onFoot=navigation.mode==='walk'&&navigation.state?.mode!=='climb'&&navigation.state?.mode!=='swim'?navigation.state:null;
-    const spotlight=visibilityToggle.checked;
+    // In a game of tag the spotlight is always on: he must never be lost behind scenery mid-chase.
+    const spotlight=visibilityToggle.checked||tagShow.active;
     if(!flightConfig.modes[navigation.mode]){paraSignals.update(null,{},0,0);firstPerson.update({active:false});paraStreaks.update(null);}
     const treePlay=navigation.mode==='walk'&&['climb','branch','tree-jump'].includes(navigation.state?.mode);
     const treePlayer=navigation.state;treePlayFocus.value.set(treePlayer?.x??0,(treePlayer?.z??0)+.9,-(treePlayer?.y??0),treePlay&&spotlight?1.8:0);
@@ -1262,12 +1336,15 @@ export async function main() {
     guidedShadowLead=navigation.view==='chase'&&guide&&pilot&&!pilot.grounded&&
       Math.hypot(guide.x-pilot.x,guide.y-pilot.y)<85?guide:null;
     folk.update(Math.min(delta,50)/1000,onFoot,!!guide);
+    const game=navigation.mode==='walk'?tagView():null,watch=game?.partner;
+    tagSight=watch?tagSightAt.set(watch.x,watch.z+.8,-watch.y):null;
+    tagShow.update(Math.min(delta,50)/1000,game,game&&{x:navigation.state.x,y:navigation.state.y,z:navigation.state.z,height:1.1*characterConfig.scale});
     const quake=navigation.mode==='walk'?character.shake??0:0;
     cameraShake.set((Math.random()-.5)*quake,(Math.random()-.5)*quake,(Math.random()-.5)*quake);camera.position.add(cameraShake);
     if(!organoid.active&&!parakiteTour.cinematic&&navigation.mode!=='orbit'&&navigation.view==='chase')navigation.constrainCamera();
     tutor.update(Math.min(delta,150)/1000,onFoot);
     organoid.update(Math.min(delta,150)/1000,onFoot);
-    playerVisibility.update(character.object.position.clone().add(new T.Vector3(0,1.1*characterConfig.scale,0)),spotlight&&!organoid.active&&navigation.mode!=='orbit'&&navigation.mode!=='fly'&&navigation.view==='chase',characterConfig.scale,treePlay);
+    playerVisibility.update(character.object.position.clone().add(new T.Vector3(0,1.1*characterConfig.scale,0)),spotlight&&!organoid.active&&navigation.mode!=='orbit'&&navigation.mode!=='fly'&&navigation.view==='chase',characterConfig.scale,treePlay,tagSight);
     underwater.update(Math.min(delta,50)/1000,{...lightPresets[lightName],name:lightName},canvas.height);soundscape.setUnderwater(underwater.depth);airCues.update(camera,Math.min(delta,50)/1000);meadowAir.update(Math.min(delta,50)/1000);
     generators.update(Math.min(delta,50)/1000);
     terrain.update(camera,canvas.height);water.userData.update?.(camera);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);updateShadow(false,true);meadowViewFocus(camera,ground,meadowFocus,player());pressMeadow(player(),Math.min(delta,50)/1000);meadow.update(camera,meadowFocus);closeMeadow.update(camera,meadowFocus);cornLilies.update(camera,meadowFocus);visitors.update(Math.min(delta,50)/1000);play.update(Math.min(delta,50)/1000,camera,[...(onFoot?[onFoot]:[]),...folk.api.world.cats.filter(c=>c.body.mode==='walk').map(c=>({...c.body.state,radius:.25}))]);waterContacts.begin(Math.min(delta,50)/1000);ecology.update(camera,elapsed,waterContacts);
@@ -1291,7 +1368,7 @@ export async function main() {
         ((flight.landingRunM??0)>.5?` · ${Math.round(flight.landingRunM)} m run`:''):'Landed';
       readout.textContent=navigation.mode==='unicycle'?freerideReadout(flight):rider?(rider.crashed?`Contact: ${rider.crashed} · Launch to go again`:
         `${rideConfig.modes[rider.mode].label} · ${(riderSpeed*3.6).toFixed(0)} km/h · ${Math.round(rider.startZ-rider.z)} m down · ${(rider.distance/1000).toFixed(2)} km · ${rider.grounded?rider.surface:'airborne'}`):
-        !airborne?(navigation.mode==='walk'?(navigation.message||(flight.mode==='climb'?(flight.launchReady?'Crown perch · E / X: launch para':'Climbing · E / X: step onto a nearby branch · Space / A: jump off'):flight.mode==='stair'?(flight.stairPhase==='rail'?'Sliding the handrail · let go of Shift / LB to stop · Space / A: jump off':'Stair · tap Space / A toward the rail: vault · Space / A: jump · Shift / LB: slide the handrail'):flight.mode==='branch'?'On branch · move along limb · Space / A: leap toward another tree · E / X near trunk: climb':flight.mode==='tree-jump'?'Leaping to branch':null)||`On foot · V: ${navigation.view==='first'?'chase view':'first person'} · Space / A: ${flight.jumpPhase==='airborne'?flight.jumpStyle.replace('_',' '):'jump'}${flight.harnessMode?' · E / X: reharness':''}`):''):
+        !airborne?(navigation.mode==='walk'?(navigation.message||(flight.mode==='climb'?(flight.launchReady?'Crown perch · E / X: launch para':'Climbing · E / X: step onto a nearby branch · Space / A: jump off'):flight.mode==='stair'?(flight.stairPhase==='rail'?'Sliding the handrail · let go of Shift / LB to stop · Space / A: jump off':'Stair · move: up or down · Space / A: hop · stick out + Space / A: vault the rail or jump off · Shift / LB: slide the handrail'):flight.mode==='wall'?(flight.wallPhase==='run'?'Wall run · Space / A: wall jump · Ctrl / R3: let go':flight.wallPhase==='up'?'Running up the wall · Space / A: kick off':'Pulling up'):flight.mode==='branch'?'On branch · move along limb · Space / A: leap toward another tree · E / X near trunk: climb':flight.mode==='tree-jump'?'Leaping to branch':null)||`On foot · V: ${navigation.view==='first'?'chase view':'first person'} · Space / A: ${flight.jumpPhase==='airborne'?flight.jumpStyle.replace('_',' '):'jump'}${flight.harnessMode?' · E / X: reharness':''}`):''):
         flight.launching?`${flight.launchStage==='running'?'Running for takeoff':'Inflating the wing'} · ${Math.round((flight.launchProgress??0)*100)}%\n${(flight.speed*3.6).toFixed(0)} km/h · E / X: cancel and unhook`:
         flight.grounded?`${flight.launchAborted?flight.figure:touchdown}${flight.impact?` · Contact with ${flight.impact}`:''}\n${lessonActive?'Space / A: retry from the bench':navigation.message||'E / X: unhook · Space / A: launch here'}`:
         `${flightConfig.modes[flight.mode].label}  /  ${flightConfig.weather[navigation.weather].label}\n`+

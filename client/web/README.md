@@ -1,3 +1,150 @@
+# Village traversal, wall running and the tag camera — unreleased, 2026-11-27
+
+**Stairs.** On a village helix the stick only climbs or descends: any push that is at least a
+third up or down the flight counts in full that way, and what it meant when pressed holds while it
+stays put, so the camera orbiting round him never turns a held W into a step back. **Space / A**
+hops along the flight and lands back on the treads, still locked. Push the stick out (more out
+than along) and press to leave: over the handrail it **vaults** it, where the rail is open it
+**jumps off**. **Shift / LB** still slides the handrail. The old 0.18 s tap rule is gone.
+
+**Stair camera.** It orbits the trunk's axis outside the handrail, a little behind him, and swings
+round the outside of the flight, never through the bole. It changes sides only after 0.7 s of
+travel the other way, so a step back or a hop does not swing the view. When a gallery or dwelling
+crosses the sight line, the camera pulls in toward him, then eases back out. On the decks,
+galleries and skybridges (within 40 m of a helix) the `village` camera profile sits closer and
+looks down onto the boards, and the same pull-in keeps it out of the dwellings' walls.
+
+**Wall running** (`shared/activities/wall.js`, tuning `player.json` `walk.wall`). In the air,
+meeting a building's wall, a bole or a granite face at a glance at 5 m/s or more along it, he runs
+along it for up to 0.9 s and follows its curve. Head on into a building or granite face, he runs
+up it and pulls himself onto a ledge within 1 m of his feet. **Space / A** on a wall kicks him off
+it and up; the same wall cannot take him back for 0.35 s, so facing walls chain. **Ctrl / R3**
+lets go. None of it starts without a metre of air over his head. Trees keep their climbing and
+push-off.
+
+**Tag camera.** While a cat plays tag with him, the camera (`tag` profile) looks past him along
+the line to the cat, a little to one side, and pulls back and up as they part, whichever of them
+is it. A manual look holds it off for 1.5 s. The cat's label stays on screen, pinned to the edge
+when it is out of view, showing who is it and the distance. Within 5 m it stands back, looks down
+a little more and turns faster, so a cat circling him stays in shot. If the cat is hidden behind
+something for 0.35 s, the camera swings to the first side angle (±0.32, ±0.55 rad) that sees them
+both. A near cat with no clear side gets a look over the obstacle. A far one stays in frame, hidden,
+with its marker showing through. The tilt never puts a far cat above the top of the frame. On a
+helix, a stair spot that also sees the cat scores higher, the far side of the trunk is tried too,
+and the aim leans up to halfway toward the cat to keep both in frame.
+
+**Backed against a wall** (on foot, anywhere). The boom no longer pulls in to his head. It
+tries, in order, rising over him (up to 54 degrees down, never steeper), swinging round him,
+both, or else the clearest spot it can find. These are offsets on top of the follow director's
+view, so the director doesn't undo them, and they ease back once the plain view is clear. Off
+the village, only buildings, walls and rock count for this (and for the pull-in); trees still
+count from the moment a game of tag starts.
+
+**Who wants to play.** One cat at a time plays tag with him, and never from the water. Cats
+come to play from 150 m (was 700). The game follows the **nearest** cat that wants to play. The
+banner says "{Name} is coming to play tag!" with the distance while the cat approaches, and
+"Tag!" with "{Name} is it" when the chase starts. Bree no longer swims (she wades, tends and
+plays). Her home is her own arboreal tree, the first placement tagged for her (homes used to
+take the last match).
+
+**Labels.** Every name is a dark pill with bold white text; speech goes on a second, italic line.
+The tag cat's label is loud: an orange pill (blue when you're it) with a white border, a glow, a
+slow pulse, larger text, a pointer to the cat, and an arrow when it is pinned to the screen's
+edge, kept wholly on screen. Labels hang from a point eased in the world (the stride's bob is
+smoothed slowly, the ground position quickly) and are projected through *this* frame's camera (refreshed once in the main loop after navigation, for every overlay).
+Before, they used the last render's matrices, so every camera move shook them by a frame: the
+main reason they were hard to read on moving characters. The hunt measures a median of 0–21 px
+from the cat, down from 247 on a helix.
+
+**Juno's dialogue scene.** While it is open they face each other. She turns (the new `face` verb
+in `shared/npc/folk.js`: the body turns while standing, and the head and eyes keep looking), and
+he turns on the spot to her (`navigation.faceToward`). Both look at the other's face with head
+then eyes (`src3d/gaze.js`, shared by Ronin and the folk puppets: the head takes the turn to
+its limits and the eyes take the rest). Measured in the scene, both headings point at each other
+to within 0.01 rad.
+
+**The game of tag, shown and heard** (`src3d/tag-presentation.js`), settled with the user on the
+indicators review page on 2026-12-05 (docs/reviews/tag-moves-2026-12-04, `indicators/`), after the quiet
+pass went too subtle. These are back: the centre banners ("Tag!", "You're it!", "Tagged Pip!", "{Name} is
+all tuckered out!", "Game over"), the edge flash for the player's own moments, the "joins" toasts, the loud
+tag labels (18 px text, with a border, glow, pulse and pointer), the status pill (17 px, pulsing in the
+last 10 s, under the dev bar), and the turning chevron at its old size. These changed: the lines state and
+never order ("You're it!", not "catch someone!" or "— run!"), the banners don't name the move, cats tagging
+each other get no toast, the rings where a tag lands are barely visible with no light pillar, the chevron's
+halo is faint and still, and a tumble's dust is nearly clear and presses the grass aside as it rolls
+(`gust()` feeding a `uMeadowPush` slot in main.js). Who is it changes when the move has played out, which
+is the user's call. The **transparency spotlight** is on during a game. Voices: the accepted *Meow Cat #2 —
+Joseph SARDIN* recording, varied per moment, and Ronin's effort cues; **not yet reviewed by ear**
+(docs/design/CHARACTER-AUDIO.md).
+
+**Tag sessions, athletics and tag moves (2026-12-04).** The rules moved to `shared/npc/tag.js`
+(see `shared/npc/README.md`, Play). Every cat runs at its own speed: kittens 6–6.6 m/s, Saffi
+8.9, Ume 3.4. A cat has stamina, can't corner beyond its grip, and reacts a quarter to
+two-thirds of a second late (it chases where it saw you). A game lasts 5–8 minutes. Nearby cats
+that are up and about, lively and bored join in, kittens most of all. A cat too tired to go on
+sits down panting ("puff… puff…"), then naps, under a lilac banner "{Name} is all tuckered
+out!". Tags reach 2.1 m (2.4 m when you're it) and rotate through five moves, acted out by
+`src3d/tag-moves.js` on a still base pose (rebuilt 2026-12-04, review in
+docs/reviews/tag-moves-2026-12-04): a dash in and a paw on the shoulder; a crouch and flat pounce
+into the chest; a hip check that sends the other stumbling sideways; a tumble (a clinch that
+topples sideways and log-rolls twice along the ground, hopping, then both get up); and a kitten
+springing onto a taller one's head to chomp while it flails. Limbs are aimed in the body's own
+frame, so a pose reads the same on every rig; each move ends on the rules' landing spot and
+heading (`move.land`, `move.yaw`; `tests/tag-moves.test.mjs`). Ronin tags with a touch or a hip
+bump only. In a move his controls are held and the move places him. Each move has
+its own sound (all on the accepted recording, see CHARACTER-AUDIO.md), comical for the tumble and
+the head bite, and all **unheard**.
+
+**Camera hunt** (`client/web/tools/camera-hunt.cjs`). It drives the player puppet
+(`navigation.puppet`) and a tag-cat puppet (`folk.api.drive`, new) through 17 arrangements:
+- open ground: the cat circling at 3 m then 12 m, circling at 1.5 m, between him and the
+  camera, or far ahead;
+- round a redwood, a homestead and a dome: the cat hiding behind them, him backed against a
+  wall, running through a forest;
+- up and down a village helix, turning back midway, with and without the cat.
+
+Every frame of the real camera is scored for: eye inside a solid, sight to him blocked, eye
+within 1.3 m, the cat off screen or hidden, the view turning faster than 4 rad/s, steep looks,
+and the tag label more than 80 px from its cat. It writes a report and screenshots. What it
+found and what changed:
+- **Spotlight on a village tree:** the spotlight hid the *whole village tree* he was climbing,
+  since its box crossed the sight. Fixed: nothing he or the cat stands in is ever hidden whole.
+  This was a fault with the opt-in toggle as well.
+- **Coming down a helix:** the eye sat within 1.3 m of his head for 199 of 264 frames. Fixed: it
+  now moves to the first clear spot of a few round the trunk, eased round the trunk so it never
+  cuts across, with sightlines measured from his chest. Down to 0 frames.
+- **Tag two-shot:** its wider boom swung the eye into a redwood. Fixed: it pulls in like the
+  village camera, and trunks count from the first frame of the game.
+- **Backed against a wall:** the eye sat inside his head for 172 of 194 frames. Now 16 frames
+  (about 0.5 s on the approach).
+- **A far cat across a dome:** lost above the frame for 189 of 212 frames. Now 18, all in the
+  first 0.3 s after the teleport.
+- **Tag on a helix:** the cat was out of shot for 98 frames. Now 1.
+- **Labels:** 247 px median off their cat on a helix. Now 8.
+
+Checks: `node --test shared/tests/chase.test.mjs client/web/tests/character.test.mjs
+client/web/tests/village-camera.test.mjs client/web/tests/tag-presentation.test.mjs
+client/web/tests/player-camera.test.mjs shared/tests/tag.test.mjs shared/tests/chase.test.mjs`. Full suite
+**1079 passed, 0 failed** (2 skipped or todo). Hunt: `NODE_PATH=<playwright> TUMBLER_REVIEW_URL=http://127.0.0.1:8193 node
+client/web/tools/camera-hunt.cjs <out> [scenario …]` (17 scenarios is more than one 10-minute
+run: name them in two batches), served by `client/web/tools/serve.py`. Plain `http.server`
+resets connections under the module burst.
+
+**Open:**
+- Controller feel and the camera's framing have not been judged by a player.
+- The wall run has no clip of its own (the run cycle, leaning into the wall).
+- The tag sounds, the new "coming" call and the move sounds included, are unheard.
+- The tag moves have been judged in clips from a side camera, not in play. A tumble near a slope
+  or a trunk can clip into it (the land spot is checked for ground and water only).
+- Still in the hunt:
+  - **Start-of-scenario frames:** 7–23 lost frames come from the teleport each scenario starts
+    with, not from play.
+  - **Cat deliberately behind a building:** a cat 20–30 m away on the far side of a house, dome
+    or redwood is hidden from any ground camera. It stays in frame, with its marker drawn
+    through scenery and its label over it.
+  - **Helix transients:** short close runs (at most 9–16 frames) while the stair eye changes
+    spot. With the cat following up the stair, there are view turns of at most 4 frames.
+
 # Unicycle freeride and the speed wing — branch `unicycle-mode`, 2026-11-24
 
 The mountain bike is gone; Cat Ronin rides a cat-sized mountain unicycle instead, and carries a small

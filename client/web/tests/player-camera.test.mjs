@@ -91,6 +91,10 @@ test('whole scenery parts hide for an obstructed player, restore outside chase, 
  const visibility=createPlayerVisibility(camera,{getDrawingBufferSize:p=>p.set(100,100)},[group],[group]);
  visibility.update(new T.Vector3(0,1,0),true);assert.equal(mesh.geometry.attributes.sightHidden.getX(0),1);
  visibility.update(new T.Vector3(0,1,0),false);assert.equal(mesh.geometry.attributes.sightHidden.getX(0),0);
+ // Standing in it (a village tree he climbs, its box round him and the eye), it stays: the beauty pass opens the view.
+ visibility.update(new T.Vector3(0,1,3),true);assert.equal(mesh.geometry.attributes.sightHidden.getX(0),0);
+ // A second sight, to the other player in tag, only opens a soft aperture: a whole house never vanishes for a far cat.
+ visibility.update(new T.Vector3(5,1,6),true,1,false,new T.Vector3(0,1,0));assert.equal(mesh.geometry.attributes.sightHidden.getX(0),0);
  const shader={uniforms:{},vertexShader:'void main() {\n}',fragmentShader:'#include <clipping_planes_fragment>\nvoid main() {}'};
  mesh.material.onBeforeCompile(shader);assert.match(shader.vertexShader,/vSightHidden=sightHidden/);assert.match(shader.fragmentShader,/if\(vSightHidden>.5\)discard/);
 });
