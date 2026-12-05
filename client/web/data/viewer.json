@@ -443,7 +443,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "ef77ac2173897b322192bd5d07d1053fad27f5d3d58c162e61a2088641074784"
+      "sha256": "ee498ee85fa854c3b1e5ad9bc187da06ca5114e60bfb1b116aa59c205ddaa8ba"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -1176,7 +1176,7 @@
     "shared/geometry/waterside/sedge.glb": "shared/geometry/waterside/sedge.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "9eb182c4",
+  "commit": "ecac05ca",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

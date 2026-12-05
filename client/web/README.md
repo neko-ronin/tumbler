@@ -1,4 +1,4 @@
-# Village traversal, wall running and the tag camera — unreleased, 2026-11-27
+# Village traversal, wall running and the tag camera — web v0.17.0, 2026-12-05
 
 **Stairs.** On a village helix the stick only climbs or descends: any push that is at least a
 third up or down the flight counts in full that way, and what it meant when pressed holds while it
