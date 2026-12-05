@@ -81,6 +81,21 @@ test('a failure or reload takes the entry away again',t=>{
   assert.equal(entered,0,'a stale ready handler cannot enter the world');
 });
 
+test('the final preparation phase and recovery keep the title supplied by the build',t=>{
+  const {elements,restore}=page();t.after(restore);
+  const title=elements['loading-title'];
+  title.textContent='Neko Valley';
+  const loading=createLoadingScreen();
+  loading.phase('Growing the world…',3);
+  loading.show();
+  assert.equal(elements['loading-screen'].dataset.art,'journal');
+  assert.equal(title.textContent,'Neko Valley');
+  loading.fail(new Error('Interrupted'));
+  assert.equal(title.textContent,'A pause in the journey');
+  loading.show();
+  assert.equal(title.textContent,'Neko Valley');
+});
+
 test('warm progress reports the stable draws the completion rule requires',async()=>{
   let frame=0;
   const seen=[];

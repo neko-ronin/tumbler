@@ -74,6 +74,34 @@ class PackageWeb(unittest.TestCase):
         self.assertEqual([len(part) for part in parts], [p["byteLength"] for p in descriptor["parts"]])
         self.assertEqual((self.repo / rel).read_bytes(), data, "the core GLB stays unchanged")
 
+    def test_project1_brands_both_entry_pages_and_updates_the_scene_digest(self) -> None:
+        original_art = str(pw.WEB / pw.JOURNAL_ART)
+        project1_art = self.repo / pw.WEB / pw.PROJECT1_ART
+        scene = (
+            f'<html><head><title>Tumbler</title><link rel="preload" href="{pw.JOURNAL_ART}"></head><body>'
+            '<span>Field journal / Tumbler</span><h2 id="loading-title">Tumbler</h2>'
+            f'<img src="{pw.JOURNAL_ART}"></body></html>'
+        ).encode()
+        fake_repo(self.repo, {**self.files, pw.ENTRY: scene, original_art: b"original art"})
+        project1_art.write_bytes(b"Project1 art")
+        files = pw.verified_files(self.repo)
+        pw.write_package(self.repo, self.out, files, project1=True)
+
+        branded = (self.out / pw.ENTRY).read_text()
+        self.assertIn('Field journal / Neko Valley', branded)
+        self.assertIn('<h2 id="loading-title">Neko Valley</h2>', branded)
+        self.assertIn('<title>Tumbler</title>', branded)
+        self.assertEqual(branded.count(pw.PROJECT1_ART), 2)
+        self.assertEqual((self.out / pw.WEB / pw.PROJECT1_ART).read_bytes(), b"Project1 art")
+        self.assertFalse((self.out / original_art).exists())
+        self.assertEqual((self.out / "index.html").read_text(), pw.root_page(branded))
+        self.assertEqual((self.repo / pw.ENTRY).read_bytes(), scene)
+        pw.verified_files(self.out)
+
+        pw.write_package(self.repo, self.out, files)
+        self.assertEqual((self.out / original_art).read_bytes(), b"original art")
+        self.assertFalse((self.out / pw.WEB / pw.PROJECT1_ART).exists())
+
     def test_any_large_file_splits_with_parts_named_after_its_extension(self) -> None:
         # The grown world's 8 m ground and its forest outgrew the host's cap too (2026-11-07).
         rel = "client/web/data/farfield.f32"

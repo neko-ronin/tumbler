@@ -5,6 +5,7 @@
     python3.11 client/web/tools/package_web.py --bundle   # optimized release (after npm ci)
     python3.11 client/web/tools/package_web.py --check    # verify only, write nothing
     python3.11 client/web/tools/package_web.py --out DIR  # write somewhere else
+    python3.11 client/web/tools/package_web.py --project1 --out DIR  # portfolio release
 
 The default package needs no build tools. The scene resolves every path from the
 repository root (`main.js`: `new URL('../../../', import.meta.url)`), so the
@@ -68,6 +69,8 @@ MAX_ASSET_BYTES = 25 * 1024 * 1024
 ASSET_PART_BYTES = 16 * 1024 * 1024
 ASSET_PARTS_MAGIC = b"TUMBLER_ASSET_PARTS_V1\n"
 WEB = PurePosixPath(ENTRY).parent
+JOURNAL_ART = "art/loading/journal-hand-sketch-v1.png"
+PROJECT1_ART = "art/loading/journal-neko-valley-v1.png"
 BUNDLE_ENTRIES = {ENTRY: "src3d/main.js", MAP_PAGE: "src/main.js"}
 # Every response is revalidated before use. World data has stable paths,
 # and the scene refuses to start when any fetched file differs from
@@ -213,15 +216,45 @@ def bundle_files(repo: Path, files: list[str]) -> tuple[list[str], dict[str, byt
     return [path for path in files if path not in replaced and path != MANIFEST], generated
 
 
-def write_package(repo: Path, out: Path, files: list[str], *, bundle: bool = False) -> int:
+def write_package(
+    repo: Path, out: Path, files: list[str], *, bundle: bool = False, project1: bool = False,
+) -> int:
     """Copy `files` under `out`, keeping repository paths; returns the bytes copied."""
     generated: dict[str, bytes] = {}
     if bundle:
         files, generated = bundle_files(repo, files)
+    scene = generated[ENTRY].decode() if bundle else (repo / ENTRY).read_text(encoding="utf-8")
+    if project1:
+        labels = {
+            "Field journal / Tumbler": "Field journal / Neko Valley",
+            'id="loading-title">Tumbler</h2>': 'id="loading-title">Neko Valley</h2>',
+        }
+        for original, branded in labels.items():
+            if scene.count(original) != 1:
+                raise PackageError(f"{ENTRY} needs one Project1 label source: {original}")
+            scene = scene.replace(original, branded, 1)
+        if scene.count(JOURNAL_ART) != 2:
+            raise PackageError(f"{ENTRY} needs a Project1 journal image and preload")
+        scene = scene.replace(JOURNAL_ART, PROJECT1_ART)
+        generated[ENTRY] = scene.encode()
+        original_art, project1_art = str(WEB / JOURNAL_ART), str(WEB / PROJECT1_ART)
+        if original_art not in files or not (repo / project1_art).is_file():
+            raise PackageError("Project1 needs both journal art sources")
+        generated[project1_art] = (repo / project1_art).read_bytes()
+        manifest = json.loads(generated[MANIFEST] if bundle else (repo / MANIFEST).read_bytes())
+        for entry in manifest["fetched"]:
+            if entry["path"] == original_art:
+                entry["path"] = project1_art
+            if entry["path"] == ENTRY:
+                entry["sha256"] = hashlib.sha256(generated[ENTRY]).hexdigest()
+            elif entry["path"] == project1_art:
+                entry["sha256"] = hashlib.sha256(generated[project1_art]).hexdigest()
+        manifest["fetched"].sort(key=lambda entry: entry["path"])
+        generated[MANIFEST] = (json.dumps(manifest, indent=2) + "\n").encode()
+        files = [path for path in files if path not in generated and path != original_art]
     for rel, data in generated.items():
         if len(data) > MAX_ASSET_BYTES:
             raise PackageError(f"generated file exceeds the host limit: {rel}")
-    scene = generated[ENTRY].decode() if bundle else (repo / ENTRY).read_text(encoding="utf-8")
     home = root_page(scene)
     # Large files remain neutral, byte-identical core output. Only this web
     # transport changes: every uploaded part stays below the static host's cap.
@@ -265,6 +298,7 @@ def write_package(repo: Path, out: Path, files: list[str], *, bundle: bool = Fal
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=REPO / "dist" / "web", help="output folder (default: dist/web)")
+    parser.add_argument("--project1", action="store_true", help="use the portfolio's Neko Valley loading journal")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="verify every file against viewer.json and write nothing")
     mode.add_argument("--bundle", action="store_true", help="bundle and minify the published JavaScript and CSS")
@@ -275,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
             fetched = len(json.loads((REPO / MANIFEST).read_text(encoding="utf-8"))["fetched"])
             print(f"verified {fetched} fetched files against viewer.json, and the 2D map's {len(MAP)}; nothing written")
             return 0
-        size = write_package(REPO, args.out.resolve(), files, bundle=args.bundle)
+        size = write_package(REPO, args.out.resolve(), files, bundle=args.bundle, project1=args.project1)
     except PackageError as error:
         print(error, file=sys.stderr)
         return 1
