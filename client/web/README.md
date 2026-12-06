@@ -292,7 +292,8 @@ Released as web v0.11.1.
 The trail map and the overhead view of the valley are one view: the menu always shows the game camera
 looking straight down, with the paper map laid over it at 60% and the clouds cleared over the map
 (feathered outward so its interior stays clear). The Map/Scene toggle (V, LB) is gone. Choosing a place
-fades the menu out in 250 ms while the clouds close back in, timed to the pan down.
+fades the menu out in 250 ms while the clouds close back in, timed to the pan down. Later: fast travel brings the clouds
+back in 120 ms, under the menu's fade; leaving the map without travelling keeps the pan-timed return.
 
 **Open:** the map is flat and the camera has perspective, so high ground near the map's edge sits slightly off
 its contours. Cloud shadows still fall under the map. Fast travel blocks the main thread about 0.4 s in
