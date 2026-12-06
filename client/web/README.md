@@ -80,7 +80,7 @@ Joseph SARDIN* recording, varied per moment, and Ronin's effort cues; **not yet 
 **Tag sessions, athletics and tag moves (2026-12-04).** The rules moved to `shared/npc/tag.js`
 (see `shared/npc/README.md`, Play). Every cat runs at its own speed: kittens 6–6.6 m/s, Saffi
 8.9, Ume 3.4. A cat has stamina, can't corner beyond its grip, and reacts a quarter to
-two-thirds of a second late (it chases where it saw you). A game lasts 5–8 minutes. Nearby cats
+two-thirds of a second late (it chases where it saw you). A game lasts 1.5–3 minutes. Nearby cats
 that are up and about, lively and bored join in, kittens most of all. A cat too tired to go on
 sits down panting ("puff… puff…"), then naps, under a lilac banner "{Name} is all tuckered
 out!". Tags reach 2.1 m (2.4 m when you're it) and rotate through five moves, acted out by
