@@ -461,7 +461,10 @@ export async function main() {
     return {session:t,it:t.it,cats,coming,partner:cats.find(c=>c.id===t.it)??near(cats)[0]??null,left:Math.max(0,t.until-w.time),tags:t.tags,
       count:t.count&&w.time<t.count.until?t.count.id:null};
   };
-  tagPartner=()=>tagView()?.partner??null;
+  // The camera's two-shot only takes a cat within TAG_SHOT_M of him. After fast travel the game goes on in the
+  // village, and every frame its sight tests ran a ray kilometres long through every trunk and dwelling there.
+  const TAG_SHOT_M=60;
+  tagPartner=()=>{const c=tagView()?.partner,s=navigation.state;return c&&s&&Math.hypot(c.x-s.x,c.y-s.y)<=TAG_SHOT_M?c:null;};
   // Cabins run on the folk world's clock, so the cats ride in the cabins drawn.
   const gondola=createGondolaLayer({line:gondolaLine,scene,navigation,clock:()=>folk.api.world.time,panel:document.getElementById('gondola-panel')});
   const [organoidConfig,organoidMaterial,organoidMesh,organoidLow,organoidHigh,organoidCues,organoidVoice]=await Promise.all([
