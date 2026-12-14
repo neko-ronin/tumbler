@@ -87,11 +87,11 @@
     },
     {
       "path": "client/web/src3d/cloud-field.js",
-      "sha256": "3d02e98e15e545298eb9bde39730347d3bc05fcee1ed9532b445628286f6942d"
+      "sha256": "bd8c9fc11aa8ed77e8ea3a17d4e908d9ed9bcbf22d8df1398269fa10759977fb"
     },
     {
       "path": "client/web/src3d/cloud-lighting.js",
-      "sha256": "3ec028c16af1cd0267163da2c03d490a2f1ff9d7d71aa28e23a0966d69d1e87e"
+      "sha256": "396e1e5d34f5f3bfa5abc9b677721668b8344b9dd3a59d5ea3fb847470f37110"
     },
     {
       "path": "client/web/src3d/cloud-reprojection.js",
@@ -107,7 +107,7 @@
     },
     {
       "path": "client/web/src3d/clouds.js",
-      "sha256": "2ef575a150f5be3f548acbeda23710f58c437eaa298a32a0f6db3949c55b0476"
+      "sha256": "d80b880ea9d9c14d72926fce92a18c10608be4eb12f4595d7b6466b971c81aed"
     },
     {
       "path": "client/web/src3d/collision.js",
@@ -1180,7 +1180,7 @@
     "shared/geometry/waterside/sedge.glb": "shared/geometry/waterside/sedge.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "cffb6638",
+  "commit": "c8172fc7",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

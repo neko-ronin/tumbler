@@ -71,3 +71,13 @@ test('each light finds its own sky, and a light without one keeps golden hour\'s
  const seeds=skies.flatMap(sky=>sky.cloud_cells.map(c=>c.seed));
  assert.equal(new Set(seeds).size,seeds.length,'seeds must differ across the map\'s skies, or two clouds would share one shape');
 });
+
+test('distant clouds take sunlight from the same recipe as the near light cache',()=>{
+ // A height-only guess here read far cumulus as half-lit throughout: pale bases beside dark near ones.
+ const march=readFileSync(new URL('../src3d/clouds.js',import.meta.url),'utf8');
+ const cache=readFileSync(new URL('../src3d/cloud-lighting.js',import.meta.url),'utf8');
+ const at=march.indexOf("#ifdef CLOUD_FAR\n              "),far=march.slice(at,march.indexOf("#else",at));
+ assert.match(far,/cloudSunLight\(p\)/,'the far branch must compute the light the cache stores');
+ assert.match(cache,/cloudSunLight\(p\)/,'the cache must store that same light');
+ assert.doesNotMatch(far,/rise/,'no height-in-cell estimate of sunlight');
+});

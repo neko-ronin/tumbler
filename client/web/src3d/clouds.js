@@ -15,8 +15,9 @@ import {REPROJECT_ORDER,REPROJECT_JUMP_M,REPROJECT_SKY_M,phaseShift,shiftProject
 // Denser view rays retain eroded cloud detail during close flight.
 export const CLOUD_VIEW_STEPS=96;
 // Clouds whose centre lies farther than this from the valley's centre (either axis) are the
-// distant sky: drawn by the same shape and light recipe with fewer samples, no light cache
-// and no relief samples, which their size on screen cannot show.
+// distant sky: drawn by the same shape and light recipe with fewer samples and no light cache;
+// they compute the cached light per sample instead. A height-in-cell guess at that light left
+// their bases pale beside the near clouds' shade; the exact light cost ~0.7 ms at most (M2 Air).
 export const CLOUD_NEAR_M=6500,CLOUD_FAR_STEPS=40;
 // Samples are never closer than this along a ray. A long span through a tower still gets the full
 // count (about 25 m apart on a 2.5 km span); a short one, such as a ray through a thin dusk deck,
@@ -106,21 +107,18 @@ export function createCloudPass(renderer,scene,camera,atmosphereByTime,ground,{m
             d*=clamp((ground-t)/90.,0.,1.);
             if(d>.001){
 #ifdef CLOUD_FAR
-              // At distance a cloud reads as lit crown and shaded base: estimate the sunlight
-              // reaching a point from its height in the cell instead of the light cache.
-              float rise=clamp((p.y-uCentre.y)/uExtent.y+.5,0.,1.);
-              vec2 sunTransmission=vec2(.08+.92*pow(rise,1.4),.45+.55*rise);
-              float direct=sunTransmission.r+.20*sunTransmission.g,crease=0.;
+              // No light cache this far out: the same light, computed where it is needed.
+              vec2 sunTransmission=cloudSunLight(p);
 #else
               vec2 sunTransmission=cachedCloudLight(p);
+#endif
               // Beer-Lambert extinction plus a softer second scattering lobe.
               float direct=sunTransmission.r+.20*sunTransmission.g;
-              // The cached light is too coarse to see one billow shade its neighbour;
+              // The light is too coarse to see one billow shade its neighbour;
               // a single nearby sample toward the sun restores that relief.
               direct*=exp(-cloudDensity(p+uSun*uRelief,true)*uRelief*.02);
               // A second, farther sample lets one lobe shade the next: deep creases between plumes.
               float crease=cloudDensity(p+uSun*uRelief*3.5,false);direct*=exp(-crease*uRelief*3.5*.02);
-#endif
               // Thin cloud at a sunlit surface scatters less back toward the eye than deep cloud
               // (the 'powder' look), so lobe edges darken; looking toward the sun they glow instead.
               direct*=mix(.68+.32*(1.-exp(-d*2.4)),1.,pow(max(0.,dot(ray,uSun)),2.));
