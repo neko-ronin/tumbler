@@ -39,7 +39,7 @@
     },
     {
       "path": "client/web/scene.html",
-      "sha256": "54c9351db1aae9d2c63bb12ea757228c9a271008f201169984f68dd0c21263b5"
+      "sha256": "9aedba5da9afd2ceda108f882fe103b352017c167aa36e8a60806226a8b66fc9"
     },
     {
       "path": "client/web/src3d/actor-shadow.js",
@@ -79,7 +79,7 @@
     },
     {
       "path": "client/web/src3d/character.js",
-      "sha256": "29669ade73cfefb0888dbf084b33ea9fdefbf25b859d8bb522e621d0f49871b0"
+      "sha256": "3feac010d7d7a3beb4828051ab0a43ccc59ef16175d4701e01ebe02b2fc935c1"
     },
     {
       "path": "client/web/src3d/climb-needles.js",
@@ -255,7 +255,7 @@
     },
     {
       "path": "client/web/src3d/navigation.js",
-      "sha256": "b8ec5c4db3115883b6e2fdde093c9fa5745f236b3506c6d2fc53d8da6a35c228"
+      "sha256": "97ba7faa679c9d2c8631f9cf6c990612e6b120f994657b6817af631fc1acb41e"
     },
     {
       "path": "client/web/src3d/octahedral-impostor.js",
@@ -327,7 +327,7 @@
     },
     {
       "path": "client/web/src3d/player-ui.js",
-      "sha256": "67728b9267afa7089ac47fd02fb323e46dcedca65df3ed05e81e6486a77df6be"
+      "sha256": "93560bc369fffc667b6cce6d1590b8349344a4b2faf2e7cc7a86d5675501d35a"
     },
     {
       "path": "client/web/src3d/player-visibility.js",
@@ -1180,7 +1180,7 @@
     "shared/geometry/waterside/sedge.glb": "shared/geometry/waterside/sedge.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "61492fd5",
+  "commit": "9a686ba2",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

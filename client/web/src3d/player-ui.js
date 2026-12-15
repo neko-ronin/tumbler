@@ -138,6 +138,7 @@ export function createPlayerUI({places:allPlaces,arriveAt,startParakite,navigati
   const scaleBar=el('div',{className:'scale-bar'},el('span',{className:'scale-rule'}),el('span',{textContent:'2 km'}));
   const north=el('div',{className:'north',ariaHidden:'true'},el('span',{textContent:'N'}));
   const side=el('div',{className:'map-side'});
+  sheet.style.setProperty('--map-aspect',W/H);
   frame.append(markers,cartouche,scaleBar,north);sheet.append(frame,side);
   const controlsSheet=el('div',{className:'controls-sheet',hidden:true});
   menu.append(sheet,controlsSheet);

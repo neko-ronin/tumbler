@@ -28,6 +28,8 @@ export const SHOT_S=3;
 // and acceleration at both ends.
 /** Clock warp for the opening shot: front-weighted but C2 at both ends. */
 export const introShotEase=u=>{const w=u**.8;return w*w*w*(w*(w*6-15)+10);};
+/** The opening tour's progress along its path. Clamped after the polynomial: it rounds to just over 1 near the end, where the path has no point. */
+export const tourEase=u=>{u=Math.min(1,u);return Math.min(1,u*u*u*(u*(u*6-15)+10));};
 const FLY_SPEED_MPS=450;  // the 24 km world in under a minute
 
 export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,hitTest,ride,character,characterConfig,options={}){
@@ -541,7 +543,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
       shot.raw.copy(camera.position);shot.aim.copy(camera.quaternion);shot.t+=dt;
       // Use the eased path progress for the camera and bring Ronin into frame
       // early on the descent. The last beat settles on the live chase aim.
-      const u=Math.min(1,shot.t/shot.seconds),k=u*u*u*(u*(u*6-15)+10),end=shot.curve.points[shot.curve.points.length-1];
+      const u=Math.min(1,shot.t/shot.seconds),k=tourEase(u),end=shot.curve.points[shot.curve.points.length-1];
       if(end.distanceToSquared(shot.raw)>1e-4){end.copy(shot.raw);shot.curve.needsUpdate=true;shot.curve.updateArcLengths();}
       camera.position.copy(shot.curve.getPointAt(k));
       shot.look.copy(shot.focus).lerp(target,k*(2-k));

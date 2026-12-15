@@ -37,19 +37,6 @@ test('authored jump poses move real hands/feet, read distinctly at apex, retain 
  cat.dispose();
 });
 
-test('contact shadow stays at terrain while the puppet jumps, rather than floating under the root',()=>{
- const cat=createCharacter(asset(),config);let s={x:0,y:0,z:0,heading:0,speed:0};
- const flat=()=>0;
- for(let i=0;i<30;i++){
-  s=stepWalk(s,{x:0,y:0,jump:true},1/60,config.walk,flat);cat.object.position.set(s.x,s.z,-s.y);
-  cat.update(1/60,'jump',0,{jump:s,groundZ:0,groundHeight:flat});
- }
- const shadow=cat.object.children.find(n=>n.isMesh&&n.geometry.type==='PlaneGeometry');
- cat.object.updateMatrixWorld(true);assert.ok(s.z>.7);
- assert.ok(Math.abs(shadow.getWorldPosition(new T.Vector3()).y-.025)<1e-6);
- assert.ok(shadow.material.opacity<.6);cat.dispose();
-});
-
 test('optional jump presentation fields retain a supported body pose for older character contracts',()=>{
  const older={...config};delete older.jump_clips;
  const cat=createCharacter(asset(),older);

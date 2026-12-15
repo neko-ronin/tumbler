@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from '../vendor/three.module.min.js';
 import {createResolutionGovernor,createQualityGate} from '../src3d/flight-quality.js';
-import {introShotEase} from '../src3d/navigation.js';
+import {introShotEase,tourEase} from '../src3d/navigation.js';
 import {openingShot} from '../src3d/opening-shot.js';
 import {toScene} from '../src3d/world.js';
 import {HeightGrid,GroundSampler} from '../src3d/heights.js';
@@ -162,4 +162,11 @@ test('the village orbit-to-walk shot arrives at the retuned chase pose',t=>{
  const q=[-.034586,.330785,.012132,.942994];
  f.camera.position.toArray().forEach((v,i)=>assert.ok(Math.abs(v-pos[i])<.01,`arrival x${i}: ${v} vs ${pos[i]}`));
  f.camera.quaternion.toArray().forEach((v,i)=>assert.ok(Math.abs(v-q[i])<1e-3,`arrival q${i}: ${v} vs ${q[i]}`));
+});
+
+test('the opening tour never asks its path for a point past the end',()=>{
+ // The quintic rounds to 1.0000000000000002 just before u=1; CatmullRomCurve3 then reads a missing point and the frame loop dies.
+ const curve=new T.CatmullRomCurve3(openingShot.waypoints.map(p=>new T.Vector3(...p)),false,'centripetal');
+ for(const u of [0,.5,.9999961980734924,1,1.2]){const k=tourEase(u);assert.ok(k>=0&&k<=1,`${u} -> ${k}`);assert.ok(Number.isFinite(curve.getPointAt(k).x));}
+ assert.equal(tourEase(1),1);
 });
