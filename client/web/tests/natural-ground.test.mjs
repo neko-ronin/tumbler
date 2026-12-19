@@ -341,3 +341,55 @@ test('wading: a rill is ankle-deep water for his paws, and breaks round the ston
   const {stones,ferns}=rillBanks(line,slope),flat=buildRills([line],slope),broken=buildRills([line],slope,stones),max=b=>Math.max(...b.group.children[0].geometry.attributes.aBroken.array);
   assert.equal(max(flat),0);assert.ok(max(broken)>.5);assert.ok(ferns.length>3&&ferns.every(f=>f[3]==='fern'));flat.dispose();broken.dispose();
 });
+
+test('running, he vaults a chest-high boulder at full pace, springs onto a taller one or a log and off its far side; walking, they stop him',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parseGLB}=await import('../src3d/glb.js');
+  const {buildWorldCollision}=await import('../src3d/collision.js');
+  const {stepMoves}=await import('../../../shared/activities/moves.js');
+  const walk=JSON.parse(readFileSync(new URL('../../../shared/characters/player.json',import.meta.url))).walk,height=()=>0;
+  const field=(asset,kind,s,yaw_deg=0)=>({height,floorHeight:height,waterAt:()=>false,hitTest:buildWorldCollision({instances:[{id:'b',kind,asset,position_m:[0,0,kind==='boulder'?-.15*s:0],yaw_deg,scale:[s,s,s]}]},
+    {[asset]:parseGLB(Uint8Array.from(readFileSync(new URL('../../../shared/geometry/'+asset,import.meta.url))).buffer)})});
+  const go=(world,{y=0,run=true,dt=1/60}={})=>{
+    let p={x:-12,y,z:0,speed:0,heading:0},slow=99,inside=0;const moves=[];
+    for(let t=0;t<6&&p.x<9;t+=dt){const q=stepMoves(p,{x:1,y:0,stick:[0,1],run},dt,walk,world);
+      if(q.wallPhase==='vault'&&p.wallPhase!=='vault')moves.push(q.vaultOn?'onto':q.vaultAt?'over':'off');
+      if(t>1)slow=Math.min(slow,q.speed);if(world.hitTest([q.x,q.y,q.z+1],[q.x,q.y,q.z+1.3],.2))inside++;p=q;}
+    return {p,slow,moves,inside};};
+  const low=field('waterside/river_rock.glb','boulder',2),tall=field('waterside/river_rock.glb','boulder',3.5),log=field('deadfall/fallen_redwood.glb','log',1,90);
+  // At a slow machine's frame step too: the move must not depend on landing a frame in a narrow window.
+  for(const dt of [1/60,1/20]){
+    const a=go(low,{dt});assert.deepEqual(a.moves,['over']);assert.ok(a.p.x>=9&&a.slow>8.5&&!a.inside,`over a low one without losing pace (slowest ${a.slow.toFixed(1)})`);
+    for(const [world,y] of [[tall,0],[log,8]]){const b=go(world,{y,dt});assert.deepEqual(b.moves,['onto','off']);assert.ok(b.p.x>=9&&b.slow>3.5&&!b.inside,`onto it and on (x ${b.p.x.toFixed(1)}, slowest ${b.slow.toFixed(1)})`);}
+  }
+  // The root plate stands 5 m: nothing to run over. And at a walk a rock is only a rock.
+  assert.deepEqual(go(log,{y:0}).moves,[]);
+  const w=go(low,{run:false});assert.deepEqual(w.moves,[]);assert.ok(w.p.x<-1,'a walk stops at it');
+});
+
+test('the planted paw takes his weight at the crest of a vault and lets go before he lands',async()=>{
+  const {plantPose}=await import('../src3d/wall-pose.js');
+  assert.equal(plantPose(0,.5),0);assert.equal(plantPose(.5,.5),1);assert.equal(plantPose(.95,.5),0);
+});
+
+test('his soles stay out of the stone all the way over a vault',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const T=await import('../vendor/three.module.min.js');
+  const {parseGLB}=await import('../src3d/glb.js');
+  const {buildWorldCollision}=await import('../src3d/collision.js');
+  const {createCharacter}=await import('../src3d/character.js');
+  const {stepMoves}=await import('../../../shared/activities/moves.js');
+  const bytes=path=>Uint8Array.from(readFileSync(new URL('../../../'+path,import.meta.url))).buffer,height=()=>0,dt=1/60,asset='waterside/river_rock.glb';
+  const config=JSON.parse(readFileSync(new URL('../../../shared/characters/player.json',import.meta.url)));
+  const hitTest=buildWorldCollision({instances:[{id:'b',kind:'boulder',asset,position_m:[0,0,-.3],yaw_deg:0,scale:[2,2,2]}]},{[asset]:parseGLB(bytes('shared/geometry/'+asset))}),world={height,floorHeight:height,hitTest,waterAt:()=>false};
+  const cat=createCharacter(parseGLB(bytes('shared/geometry/cat-ronin/ronin.glb')),config),feet=['L','R'].map(d=>cat.object.getObjectByName('foot.'+d)),at=b=>b.getWorldPosition(new T.Vector3());
+  const pose=(name,speed,more)=>{cat.update(dt,name,speed,{groundHeight:height,rockHeight:height,grounded:true,...more});cat.object.updateMatrixWorld(true);};
+  pose('idle',0,{groundZ:0});const sole=Math.min(...feet.map(b=>at(b).y));
+  cat.object.quaternion.setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2);
+  let p={x:-12,y:0,z:0,speed:0,heading:0},deepest=-Infinity,frames=0;
+  for(let i=0;i<260&&p.x<6;i++){
+    p=stepMoves(p,{x:1,y:0,stick:[0,1],run:true},dt,config.walk,world);cat.object.position.set(p.x,p.z,-p.y);
+    const over=p.wallPhase==='vault',jump=p.jumpPhase&&p.jumpPhase!=='grounded'?p:null;pose(jump?'jump':'run',p.speed,{jump,wall:over?p:null,groundZ:p.z});
+    if(over){frames++;for(const b of feet){const q=at(b);deepest=Math.max(deepest,(hitTest.floor(q.x,-q.z,q.y+1.5,0)??0)-q.y+sole);}}}
+  cat.dispose();assert.ok(frames>10,`vaulted (${frames} frames)`);assert.ok(deepest<.02,`a sole ${deepest.toFixed(2)} m inside the stone`);
+});

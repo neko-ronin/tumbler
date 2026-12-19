@@ -31,20 +31,25 @@
  *   - Moving on top of a rock, a jump pointed at another rock's top (world.tops(x, y, reach) -> [{x, y, z}]) within
  *     bound_reach_m is a bound: a running leap that lands him on it, still moving, so a line of stones is run from one
  *     to the next. From the ground, or pointed anywhere else, a jump is only a jump.
+ *   - Running at a boulder or a fallen log too high to step over, he flows over it without a press: up to vault_up_m high
+ *     and shallow enough, a vault (a paw planted on its crest, down on the far side at the pace he came with); higher, up
+ *     to mount_up_m, or too deep to clear, he springs onto its top and runs on,
+ *     and off its far edge too (edge_drop_m down at most). Walking, a rock only stops him and an edge still holds him.
  * Every exit hands him to walk.js in the air; the tuck (slide) lets go of a wall.
  */
 const defaults={reach_m:.3,min_clear_m:.5,face_m:1.6,run_min_mps:5,run_rise_mps:3.5,run_gravity:.12,run_s:.9,run_drag_mps2:2,
   up_min_mps:4,up_mps:9,up_gravity:.9,up_s:.6,ledge_reach_m:1,mantle_s:.35,out_mps:7,up_kick_mps:11,carry:.6,cooldown_s:.35,
   face_up_mps:2.2,face_down_mps:3,face_side_mps:1.8,face_hold_m:.08,
   leap_up_m:2.6,leap_side_m:3.2,leap_s:.42,hold_reach_m:4.2,hands_m:1.26,hang_reach_m:1.8,hang_drop_m:1.3,shimmy_mps:1.5,hang_settle_s:.22,
-  bound_reach_m:8.5,bound_min_m:1.8,bound_up_m:2.4,bound_down_m:5,bound_mps:8.5};
+  bound_reach_m:8.5,bound_min_m:1.8,bound_up_m:2.4,bound_down_m:5,bound_mps:8.5,
+  vault_min_mps:5,vault_up_m:1.35,vault_far_m:6,vault_down_m:1.5,vault_look_m:2,mount_up_m:2.5,mount_mps:5,edge_drop_m:3};
 const rules=config=>({...defaults,...config.wall});
 const gravity=config=>config.jump?.gravity_mps2??9.81;
 const smooth=t=>t*t*(3-2*t);
 /** Whether his body (spheres at the knee, chest and head) is stopped moving from `a` to `b`: the
  * face he runs on sits a hand's width off, outside a sphere a hair smaller than his own. */
 const bodyBlocked=(world,r,a,b,at=[r+.05,.9,1.5])=>at.some(h=>world.hitTest?.([a[0],a[1],a[2]+h],[b[0],b[1],b[2]+h],r-.03));
-const WALL_FIELDS=['wallPhase','wallN','wallSign','wallSpeed','wallTime','wallSolid','mantleFrom','mantleTo','leapFrom','leapTo','leapN','lipZ','hangDeep','leapNext','boundRise'];
+const WALL_FIELDS=['wallPhase','wallN','wallSign','wallSpeed','wallTime','wallSolid','mantleFrom','mantleTo','leapFrom','leapTo','leapN','lipZ','hangDeep','leapNext','boundRise','vaultOn','vaultAt'];
 
 /** What his feet would stand on at (x, y), no higher than `top`: a deck, gallery or bridge, else the terrain. */
 function floorAt(world,x,y,top){
@@ -173,6 +178,7 @@ export function wallMove(prev,s,input,dt,config,world){
   const c=rules(config);
   if(prev.grounded&&input.jump&&!prev.jumpHeld&&!prev.mode&&world.tops){const over=bound(prev,input,config,world,c);if(over)return over;}
   if(s.grounded){
+    const over=vault(prev,s,input,dt,config,world,c)??runOff(prev,s,input,config,world,c);if(over)return over;
     s.lastWall=null;s.wallCooldown=0;s.wallUpUsed=false;
     // On foot against a granite face, pushing into it: he takes hold and climbs.
     if(s.sliding||s.jumpPhase!=='grounded'||Math.hypot(input.x??0,input.y??0)<.5)return null;
@@ -222,7 +228,7 @@ export function stepWall(state,input,dt,config,world){
     for(const k of WALL_FIELDS)delete out[k];
     return out;
   }
-  if(s.wallPhase==='bound')return stepBound(s,input,dt,c);
+  if(s.wallPhase==='bound'||s.wallPhase==='vault')return stepBound(s,input,dt,c);
   if(s.wallPhase==='leap')return stepLeap(s,edge,dt,world,config,c);
   if(s.wallPhase==='hang')return stepHang(s,n,edge,input,dt,config,world,c);
   if(s.wallPhase==='face')return stepFace(s,n,edge,input,dt,config,world,c);
@@ -397,13 +403,79 @@ function bound(s,input,config,world,c){
   }
   return null;
 }
+/** Over the boulder or log he is running at, or onto it (see the header); null for anything else. Tried each step from
+ * vault_look_m out, lowest arc first, so he leaves the ground where a low arc just clears the crest. */
+function vault(prev,s,input,dt,config,world,c){
+  const mag=Math.hypot(input.x??0,input.y??0),pace=Math.hypot(prev.vx??0,prev.vy??0);
+  if(!input.run||mag<.5||pace<c.vault_min_mps||!prev.grounded||prev.mode||s.mode||s.sliding||s.dodging||s.jumpPhase!=='grounded'||!world.hitTest?.contact)return null;
+  if(s.balance&&s.balance.phase!=='steady')return null;
+  const dx=input.x/mag,dy=input.y/mag,r=config.radius_m,o=[prev.x,prev.y,prev.z];
+  if((prev.vx*dx+prev.vy*dy)/pace<.8)return null;
+  const p=d=>[o[0]+dx*d,o[1]+dy*d];
+  // Brought up short by something he could have stepped over (a limb, a low split stone) is a thing to hop, too.
+  const caught=(s.speed??0)<pace*.35,low=caught?.12:config.max_step_m;
+  if(!caught&&!bodyBlocked(world,r,o,[...p(c.vault_look_m),o[2]],[config.max_step_m+r]))return null;
+  // What stands in his way: its near edge, its crest, and where it ends, read off the floor along his line.
+  const floor=[],step=.15;let near=null,crest=null;
+  for(let d=0;d<=c.vault_far_m;d+=step){const z=floorAt(world,...p(d),o[2]+c.mount_up_m+.3);if(!Number.isFinite(z))return null;floor.push(z);
+    if(near===null&&z>o[2]+low)near=d;
+    if(near!==null&&d<=near+2.4&&(crest===null||z>floor[crest]))crest=floor.length-1;}
+  if(near===null||near>c.vault_look_m+r)return null;
+  const top=floor[crest],rise=top-o[2];if(rise>c.mount_up_m)return null;
+  const shape=[top-.15,o[2]+low].map(z=>world.hitTest.contact([...p(near+.1),z],r+.15)?.shape).find(Boolean);if(!NATURAL(shape))return null;
+  const close=caught||near<r+pace*Math.max(.05,dt*1.6),at=(d)=>floor[Math.min(floor.length-1,Math.max(0,Math.round(d/step)))];
+  const set={on:false,pace,at:[...p(crest*step),top]};
+  const arcTo=(far,z,on)=>flow(s,o,[dx,dy],far,z,Math.max(rise,z-o[2]),close?[.1,.3,.55,.85]:[.1,.3],at,world,r,{...set,on,pace:on?Math.min(pace,c.mount_mps+1.5):pace});
+  if(rise<=c.vault_up_m)for(let i=crest+1,tries=0;i+3<floor.length&&tries<4;i++){
+    // Down on the far side, a stride clear of the stone, on ground no deeper than he would hop down to.
+    const far=(i+3)*step,z=floor[i+3];
+    if(floor[i]>Math.min(top-Math.min(.35,rise*.6),o[2]+config.max_step_m)||Math.abs(z-floor[i])>.5||Math.abs(floor[Math.min(i+5,floor.length-1)]-z)>.4)continue;
+    if(o[2]-z>c.vault_down_m)break;
+    if((world.waterAt?.(...p(far))?.depth??0)>.4||bodyBlocked(world,r,[...p(far),z+.1],[...p(far+.3),z+.1],[config.max_step_m+r,1.5]))continue;
+    tries++;const over=arcTo(far,z,false);if(over)return over;
+  }
+  // Low enough to clear but not from here: he runs on in, and only springs onto it if it cannot be cleared close up either.
+  if(rise<=c.vault_up_m&&!close)return null;
+  // Onto it: the first place near its crest level enough to stand on.
+  for(let i=Math.ceil((near+.3)/step);i<=crest+2&&i<floor.length;i++){
+    if(top-floor[i]>.35||Math.abs(at((i+1)*step)-floor[i])>step*config.jump.max_ground_grade)continue;
+    const z=floor[i],l=p(i*step);if(world.hitTest([...l,z+.9],[...l,z+1.7-r],r))continue;
+    const on=arcTo(i*step,z,true);if(on)return on;
+  }
+  return null;
+}
+/** The set arc a vault, a spring onto a rock and a run off one all are: from `o` to `far` metres along `dir`, at height `z`, cresting the
+ * first of `lifts` over `rise` that takes his tucked feet over the floor (`at(d)`) and his body through clear air. Null if none does. */
+function flow(s,o,dir,far,z,rise,lifts,at,world,r,{on,pace,at:plant=null}){
+  for(const lift of lifts){
+    const h=rise+lift,end=on?.9:.97,q=k=>[o[0]+dir[0]*far*k,o[1]+dir[1]*far*k,arc(o[2],z,h,k)];let clear=true;
+    for(let k=0;k<1&&clear;k+=.1){const a=q(Math.min(end,k)),b=q(Math.min(end,k+.1));clear=at(far*(k+.05))<(a[2]+b[2])/2+(on&&k>.6?.6:.35)&&!bodyBlocked(world,r,a,b,[1,1.5]);}
+    if(clear)return {...s,x:o[0],y:o[1],z:o[2],mode:'wall',wallPhase:'vault',vaultOn:on,vaultAt:plant,wallN:[-dir[0],-dir[1]],wallSign:1,wallSpeed:pace,wallTime:0,wallSolid:true,
+      leapFrom:o,leapTo:[o[0]+dir[0]*far,o[1]+dir[1]*far,z],boundRise:h,grounded:false,jumpPhase:'airborne',jumpStyle:on?'push':plant?'tuck':'leap',jumpTier:1,jumpProgress:0,jumpBuffer:0,heading:Math.atan2(dir[1],dir[0]),speed:pace};
+  }
+  return null;
+}
+/** Running off the edge of a rock or log he is on top of, where the ground is a hop down: out over it, and on at his pace. */
+function runOff(prev,s,input,config,world,c){
+  const mag=Math.hypot(input.x??0,input.y??0),pace=Math.hypot(prev.vx??0,prev.vy??0),r=config.radius_m;
+  if(!input.run||mag<.5||pace<c.mount_mps*.7||!prev.grounded||prev.mode||s.mode||s.sliding||s.dodging||s.jumpPhase==='airborne'||!(s.z>world.height(s.x,s.y)+.25))return null;
+  const dx=input.x/mag,dy=input.y/mag,o=[prev.x,prev.y,prev.z],p=d=>[o[0]+dx*d,o[1]+dy*d],floor=d=>floorAt(world,...p(d),o[2]+config.max_step_m);if((prev.vx*dx+prev.vy*dy)/pace<.8)return null;
+  let edge=0;while(edge<1.2&&!(floor(edge)<o[2]-config.max_step_m))edge+=.15;
+  if(edge>=1.2||!NATURAL(world.hitTest?.contact?.(o,r)?.shape))return null;
+  for(const more of [0,.6,1.2]){
+    const drop=o[2]-floor(edge+1.5),far=Math.max(edge+.8,pace*(.12+Math.sqrt(Math.max(0,2*drop)/gravity(config))))+more,z=floor(far);
+    if(!(o[2]-z<=c.edge_drop_m)||(world.waterAt?.(...p(far))?.depth??0)>.4||Math.abs(floor(far+.3)-z)>.5||bodyBlocked(world,r,[...p(far),z+.1],[...p(far+.3),z+.1],[config.max_step_m+r,1.5]))continue;
+    const off=flow(s,o,[dx,dy],far,z,0,[.12,.3],floor,world,r,{on:false,pace});if(off)return off;
+  }
+  return null;
+}
 /** Height along a bound: from a to b over a crest `rise` above the start. */
 const arc=(a,b,rise,k)=>{const d=b-a,q=2*rise-d+2*Math.sqrt(rise*(rise-d));return a+(d+q)*k-q*k*k;};
 function stepBound(s,input,dt,c){
-  const a=s.leapFrom,b=s.leapTo,far=Math.hypot(b[0]-a[0],b[1]-a[1]),time=Math.max(.42,far/c.bound_mps),k=Math.min(1,s.wallTime/time);
+  const a=s.leapFrom,b=s.leapTo,far=Math.hypot(b[0]-a[0],b[1]-a[1]),over=s.wallPhase==='vault',time=Math.max(over?.3:.42,far/(over?s.wallSpeed:c.bound_mps)),k=Math.min(1,s.wallTime/time);
   if(k<1)return {...s,x:a[0]+(b[0]-a[0])*k,y:a[1]+(b[1]-a[1])*k,z:arc(a[2],b[2],s.boundRise,k),jumpProgress:k,speed:far/time};
   // Down on it and still running if he is pushing on; stopping, he has the rock's own width to do it in.
-  const go=Math.hypot(input.x??0,input.y??0)>.3?Math.min(far/time,4.5):1,vx=Math.cos(s.heading)*go,vy=Math.sin(s.heading)*go;
+  const go=Math.hypot(input.x??0,input.y??0)>.3?Math.min(far/time,over?s.vaultOn?c.mount_mps:s.wallSpeed:4.5):1,vx=Math.cos(s.heading)*go,vy=Math.sin(s.heading)*go;
   const out={...s,mode:undefined,x:b[0],y:b[1],z:b[2],groundZ:b[2],grounded:true,jumpPhase:'landing',jumpTime:0,landingSpeed:5,vx,vy,vz:0,speed:go,lastWall:null,wallCooldown:0,wallUpUsed:false};
   for(const f of WALL_FIELDS)delete out[f];
   return out;

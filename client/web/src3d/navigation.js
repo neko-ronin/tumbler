@@ -67,6 +67,9 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
   let tagPartner=null,tagWeight=0,tagSide=1,tagQuiet=0,tagSwing=.32,tagHidden=0,tagLift=0,tagCheck=0;
   // The camera's sight blockers on foot away from the village: anything but trees.
   let sightTest=hitTest;
+  // A fallen log does not pull the eye in either: it rises to see over one (solids, below), and a branch stub beside him on
+  // the trunk would put it inside his head.
+  const notLogs=hitTest?(a,b,r)=>hitTest(a,b,r,shape=>shape.type!=='trunk'&&!shape.trunk&&shape.kind!=='tree'&&shape.kind!=='log'):null;
   const wallsOnly=hitTest?(a,b,r)=>hitTest(a,b,r,shape=>shape.type!=='trunk'&&!shape.trunk&&shape.kind!=='tree'):null;
   // The tag two-shot's angles off the line to the cat, tried in order when the cat is hidden from the eye.
   // Wider swings would leave the cat outside the frame (about 45 degrees either side of centre).
@@ -522,7 +525,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     // In the village the dwellings, galleries and bridges crowd the boom: keep the sight to him clear of them.
     // So do a game of tag's wider two-shot, which would otherwise swing the eye into a trunk or a wall. Elsewhere on
     // foot only buildings, walls and rock count: a forest's trunks would pump the boom, and the spotlight opens them.
-    if(mode==='walk'&&sightTest)villageBoom.place(camera.position,target,villageDeck()||tagPartner?sightTest:wallsOnly,dt);else villageBoom.reset();
+    if(mode==='walk'&&sightTest)villageBoom.place(camera.position,target,villageDeck()||tagPartner?sightTest:notLogs,dt);else villageBoom.reset();
     const baseEyeY=camera.position.y;
     clearTerrainBoom(camera.position,target,height,cameraTerrainRadius(camera));
     const requiredLift=camera.position.y-baseEyeY;
@@ -643,7 +646,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     // Where the model faces now versus where it travels: a big gap asks for a pivot.
     const facing=new T.Vector3(0,0,1).applyQuaternion(character.object.quaternion),goalYaw=state.heading+Math.PI/2,turn=goalYaw-Math.atan2(facing.x,facing.z);
     // Running along a wall he leans into it (the model's +X is his left).
-    const walling=state.mode==='wall'&&!['mantle','face','leap','hang','bound'].includes(state.wallPhase),wallRun=walling&&state.wallPhase==='run';
+    const walling=state.mode==='wall'&&!['mantle','face','leap','hang','bound','vault'].includes(state.wallPhase),wallRun=walling&&state.wallPhase==='run';
     if(onBark)character.object.quaternion.setFromAxisAngle(new T.Vector3(0,1,0),state.heading+Math.PI/2);
     else if(state.speed>0||walling){
       const goal=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),state.heading+Math.PI/2);
@@ -672,7 +675,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     if(blade&&!down&&!jumping&&!state.sliding&&!state.dodging&&state.speed>.3)
       character.update(dt,'idle',state.speed,{...options.skateRig.stride(dt,{speed:state.speed,pushing:Math.hypot(input.x,input.y)>.1,scale:characterConfig.scale}),balance:bal,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,groundZ:state.z});
     else{character.object.position.y+=blade;
-    character.update(dt,onBark?'climb':swimming?'swim':down?'balance':walling?'run':jumping?'jump':state.speed>.05?gait:'idle',swimming?Math.hypot(state.speed,state.vz??0):walling?Math.max(state.wallSpeed,characterConfig.walk.run_mps*.7):state.speed,{balance:bal,slide:state.sliding||state.dodging?state:null,climb:onBark?rockClimb??state:null,wall:rock,holds:options.holds,rockHeight:walkHeight,swim:swimming?state:null,jump:jumping&&!climbing&&!swimming&&!walling?state:null,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,facing:state.speed>.05?Math.atan2(Math.sin(turn),Math.cos(turn)):0,groundZ:branching||walling?state.z:stair?state.z-(state.hopZ??0):floorUnder(state.x,state.y)+blade,groundHeight:branching||walling?()=>state.z:blade?(x,y)=>floorUnder(x,y)+blade:floorUnder,knock:state.knock,knockSide:state.knockSide,bodyClip:stairClip??undefined,bodyTime:stairTime});}
+    character.update(dt,onBark?'climb':swimming?'swim':down?'balance':walling?'run':jumping?'jump':state.speed>.05?gait:'idle',swimming?Math.hypot(state.speed,state.vz??0):walling?Math.max(state.wallSpeed,characterConfig.walk.run_mps*.7):state.speed,{balance:bal,slide:state.sliding||state.dodging?state:null,climb:onBark?rockClimb??state:null,wall:rock??(state.wallPhase==='vault'?state:null),holds:options.holds,rockHeight:walkHeight,swim:swimming?state:null,jump:jumping&&!climbing&&!swimming&&!walling?state:null,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,facing:state.speed>.05?Math.atan2(Math.sin(turn),Math.cos(turn)):0,groundZ:branching||walling?state.z:stair?state.z-(state.hopZ??0):floorUnder(state.x,state.y)+blade,groundHeight:branching||walling?()=>state.z:blade?(x,y)=>floorUnder(x,y)+blade:floorUnder,knock:state.knock,knockSide:state.knockSide,bodyClip:stairClip??undefined,bodyTime:stairTime});}
     if(parkedWing)rig.userData.flightUpdate?.(dt,parkedWing);
     const profile=policy();let distanceFollow=false,distanceEase=0,distanceStart=false;
     // Tag: the camera looks past him along the line to the other player, a little to one side so he

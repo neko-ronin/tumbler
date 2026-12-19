@@ -2,17 +2,22 @@
  * face, leaping across it or hanging from a lip. His paws are put on the rock by two-bone reach and stay where they were
  * put while his body moves, then swing to the next place one at a time, so he climbs hand over hand and never slides.
  * A leap gathers (a crouch toward the rock), springs (the trailing limbs stretched), and catches with both hands on the
- * hold, his weight dropping onto his arms and settling. Presentation only.
+ * hold, his weight dropping onto his arms and settling. In a vault one paw is planted on the stone's crest as he goes over,
+ * his body low and tipped over that arm, legs swung out to the other side. Presentation only.
  */
 import * as T from '../vendor/three.module.min.js';
 const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),ease=t=>t*t*(3-2*t),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const SWING_S=.17;          // a paw's move from one place to the next
+const TUCK_M=.2;            // how much higher than the clip his feet are held through a vault
 const ARM_PAW_M=.2;         // forearm bone to the middle of the paw (the katana's grip sits there)
 
 /** How far through a leap each part of it is: {gather, stretch, reach} 0..1 for progress k. */
 export function leapPose(k){
   return {gather:ease(clamp(1-Math.abs(k-.06)/.16)),stretch:ease(clamp((k-.08)/.2))*(1-ease(clamp((k-.62)/.3))),reach:ease(clamp((k-.16)/.34))};
 }
+
+/** How much of his weight is on the planted paw at progress k of a vault whose crest lies at `at` (0..1 along it). */
+export function plantPose(k,at){const p=clamp(at,.3,.7);return ease(clamp(k<p?1-(p-k)/.3:1-(k-p)/.2));}
 
 /** `turnWorld(bone, rotation)` and `reachFoot(leg, ankleTarget)` are character.js's; `keep(bone)` remembers a bone's clip
  * rotation to be put back before the next frame's mixer. */
@@ -38,6 +43,17 @@ export function createWallPose(model,{turnWorld,reachFoot,keep,legs}){
   return {ready,
     get paws(){return paws.map(p=>p.at&&p.at.clone());},
     update(dt,wall,{height,holds}={}){
+      if(ready&&wall?.wallPhase==='vault'&&wall.vaultAt){
+        const a=wall.leapFrom,b=wall.leapTo,c=wall.vaultAt,far=Math.hypot(b[0]-a[0],b[1]-a[1])||1,w=plantPose(wall.jumpProgress??0,Math.hypot(c[0]-a[0],c[1]-a[1])/far);
+        // His left paw, a little to that side of his line (wallN points back the way he came).
+        const left=[wall.wallN[1],-wall.wallN[0]],low=wall.vaultOn?.08:.16;
+        model.position.y-=low*w;model.rotation.z-=(wall.vaultOn?.12:.5)*w;model.rotation.x+=.35*w;model.updateWorldMatrix(true,true);
+        const paw=V().set(c[0]+left[0]*.28,c[2]+.04,-(c[1]+left[1]*.28));if(w>.02)reachHand(arms[0],paw,w);
+        // Legs held tucked clear of the stone's far shoulder until just before he lands.
+        const k=wall.jumpProgress??0,tuck=wall.vaultOn?0:TUCK_M*ease(clamp(k/.25))*ease(clamp((1-k)/.1));
+        if(tuck>.005)for(const leg of legs)reachFoot(leg,leg.heel.getWorldPosition(V()).add(V().set(0,tuck,0)));
+        for(const p of paws)p.at=null;phase=null;on=drop=dropV=lean=0;return;
+      }
       const active=ready&&!!wall&&['face','leap','hang'].includes(wall.wallPhase);
       on=clamp(on+(active?dt/.12:-dt/.15));
       if(!active){for(const p of paws)p.at=null;phase=null;drop=dropV=lean=0;return;}
