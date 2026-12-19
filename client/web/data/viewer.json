@@ -115,7 +115,7 @@
     },
     {
       "path": "client/web/src3d/collision.js",
-      "sha256": "3f97bae2c19be89e71366c1a01b5de3368d3e504980e9125e190c324fb23960d"
+      "sha256": "e2dac477c11400ba7a3191669f93cb1c0743393249972971387d92996c9b5227"
     },
     {
       "path": "client/web/src3d/controls.js",
@@ -287,7 +287,7 @@
     },
     {
       "path": "client/web/src3d/main.js",
-      "sha256": "cf8aad88e5614611572c7dc80d5196b0db55e3879a1629c2ca160dfa95505888"
+      "sha256": "3fd92e5f0dd34aed8ab0d89ae98085f7bd366555c1b67dd19737b7f5eb631ee6"
     },
     {
       "path": "client/web/src3d/meadow-shading.js",
@@ -299,7 +299,7 @@
     },
     {
       "path": "client/web/src3d/moraine.js",
-      "sha256": "3eb4a519eaa38632323300929f311311d59ace1a54a7de644939e44ac3b16d48"
+      "sha256": "b49efa968a37f263ecf49282cad252e0f6aa72b776fb4497a47b2b613fade060"
     },
     {
       "path": "client/web/src3d/mountain-plants.js",
@@ -307,7 +307,7 @@
     },
     {
       "path": "client/web/src3d/navigation.js",
-      "sha256": "dedfb0d2d7aa93e180bb1e66466cc769cb06222e6b697fa306e0a7419b3be090"
+      "sha256": "51b8d86edf8df1f66af843a369a1710474ac3afcde2eca4666446535c857f020"
     },
     {
       "path": "client/web/src3d/neighbours.js",
@@ -419,11 +419,15 @@
     },
     {
       "path": "client/web/src3d/rock-lod.js",
-      "sha256": "7b14dec1d441fd92c2cdb01651d424868b489cdc530c0411a5d39c7f13550c74"
+      "sha256": "933d2b7dcac72ed5d5e9c75e7a6b7e29ac7ee04c935b45ca381c13146c64f603"
     },
     {
       "path": "client/web/src3d/rope-lights.js",
       "sha256": "95b3a6dd15385b47763661909b99aaa626f962c87fc3a070e9e58dba24e9b83c"
+    },
+    {
+      "path": "client/web/src3d/rope-swings.js",
+      "sha256": "07e8b530550fa5ff4a5259d1d12e76a45468f8f29d005302d56caed24d580bd0"
     },
     {
       "path": "client/web/src3d/run-log.js",
@@ -535,7 +539,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "ed056ff0f95773d547e41d2504a1e6fe5a2908f62dbcdfdc6379b027dd47f5e3"
+      "sha256": "abab4ba74d4c099a490376c3bc75e3175b8de8149337233e756bc2441bc96ce4"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -547,7 +551,7 @@
     },
     {
       "path": "client/web/src3d/wall-pose.js",
-      "sha256": "b9772f1b93766a5534296213ee4de10f231769a02ff83c1c6ad6adcb8efedab4"
+      "sha256": "e357c835d184695e74addb6f7f680efd272b02f9603cafe6ea3829d8410d0569"
     },
     {
       "path": "client/web/src3d/water-audio.js",
@@ -571,7 +575,7 @@
     },
     {
       "path": "client/web/src3d/world.js",
-      "sha256": "60dcec12303ec6a79c9c63d50a19cd70a24db54c5cecf8d5553280afe6e36e30"
+      "sha256": "61457345dcffe0069940c6f30e67359b72d3075db90bd1675130cfaba6d86761"
     },
     {
       "path": "client/web/textures/forest-litter-v1.png",
@@ -667,7 +671,7 @@
     },
     {
       "path": "shared/activities/moves.js",
-      "sha256": "46af170592c4e17019d4935c5b45088b0d8c1099d9586e9469f34e80c13c8a6f"
+      "sha256": "9c88564ec033f2569ed1258df33caf8b94717a38bafa3e756b4e69cae16d7e6f"
     },
     {
       "path": "shared/activities/parakite-dynamics.js",
@@ -726,12 +730,16 @@
       "sha256": "46d9fa1c816fbebe6fc11cbcd647ad9eb1ec54433f5cafe8855727053b74f19e"
     },
     {
+      "path": "shared/activities/swing.js",
+      "sha256": "2a24bca7bff15d54c1b9ce34e968205ea79a98101d82359b6a841b07d11404ac"
+    },
+    {
       "path": "shared/activities/walk.js",
       "sha256": "553cf9f2a0545178c85d814796f7674c0a35ba39c67c76fa89403023cfec2da2"
     },
     {
       "path": "shared/activities/wall.js",
-      "sha256": "92e986c631b8d3e0302ee08278af3bfc3012524ae2244b4d9aecef1fd48ff076"
+      "sha256": "f9761903d25485fb5b3111fc1955b35ab8473d98d94262cfad2d31ef560f1ca3"
     },
     {
       "path": "shared/activities/water.js",
@@ -1428,7 +1436,7 @@
     "shared/geometry/waterside/split_rock.glb": "shared/geometry/waterside/split_rock.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "3ad68cf5",
+  "commit": "493892fd",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

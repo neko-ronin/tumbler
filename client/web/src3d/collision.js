@@ -39,7 +39,7 @@ function triangles(primitives){
 }
 
 /** What one asset contributes, measured once and shared by its instances. */
-function readAsset(key,asset,freeride){
+function readAsset(key,asset,freeride,pitch_deg=0){
   const prims=asset.primitives;
   if(key.startsWith('redwood/')){
     // The trunk is the widest bark per 2 m band below the crown (the climb taper);
@@ -53,6 +53,8 @@ function readAsset(key,asset,freeride){
   // moraine boulders (moraine.js) are walked on, not only around.
   const tree=key.startsWith('arboreal/village_tree'),solid=tree?prims.filter(p=>!foliage(p)):prims,walkable=key.startsWith('arboreal/')||key.startsWith('footbridge/')||key==='waterside/river_rock.glb'||key==='waterside/split_rock.glb'||key.startsWith('waterside/drift_log')||key.startsWith('deadfall/');
   const tris=triangles(solid);
+  // A leaning tree (world.js instanceMatrix): its shape is tipped here and then placed upright, which floors to stand on need.
+  if(pitch_deg){const c=Math.cos(pitch_deg*Math.PI/180),n=Math.sin(pitch_deg*Math.PI/180);for(let k=0;k<tris.length;k+=3){const x=tris[k],y=tris[k+1];tris[k]=x*c-y*n;tris[k+1]=x*n+y*c;}}
   return {crown:tree?radialProfile(positions(prims.filter(foliage)),{band_m:1,percentile:.9}):null,walkable,
     mesh:meshAsset(tris,2,{floors:walkable}),edges:freeride?grindEdges(tris,freeride):null,boxes:solid.map(p=>({box:p.geometry.boundingBox,matrix:p.local}))};
 }
@@ -73,8 +75,9 @@ export function buildWorldCollision(placement,assets,treePlan=null,branchData=nu
   };
   placement.instances.forEach((i,index)=>{
     if(['river','lake','hardstanding'].includes(i.kind))return;
-    if(!read.has(i.asset))read.set(i.asset,readAsset(i.asset,assets[i.asset],freeride));
-    const entry=read.get(i.asset),id=part=>`${i.id??index}:${part}`,[x,y,z]=i.position_m,scale=i.scale??[1,1,1],s=Math.max(...scale);
+    const shape=i.asset+(i.pitch_deg?'@'+i.pitch_deg:'');
+    if(!read.has(shape))read.set(shape,readAsset(i.asset,assets[i.asset],freeride,i.pitch_deg));
+    const entry=read.get(shape),id=part=>`${i.id??index}:${part}`,[x,y,z]=i.position_m,scale=i.scale??[1,1,1],s=Math.max(...scale);
     if(entry.trunk){
       const graph=graphFor(i.asset);
       const trunk=trunkShape({id:id('trunk'),x,y,base_z:z,scale:s,profile:entry.trunk,top_h:entry.top_h,climb_top_h:entry.climb_top_h,asset:i.asset,climb_profile:graph?.stemProfile});

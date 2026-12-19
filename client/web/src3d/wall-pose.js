@@ -9,6 +9,7 @@ import * as T from '../vendor/three.module.min.js';
 const V=()=>new T.Vector3(),Q=()=>new T.Quaternion(),ease=t=>t*t*(3-2*t),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const SWING_S=.17;          // a paw's move from one place to the next
 const TUCK_M=.2;            // how much higher than the clip his feet are held through a vault
+const HANG_M=.32;           // how far behind the rope his body hangs
 const ARM_PAW_M=.2;         // forearm bone to the middle of the paw (the katana's grip sits there)
 
 /** How far through a leap each part of it is: {gather, stretch, reach} 0..1 for progress k. */
@@ -25,7 +26,7 @@ export function createWallPose(model,{turnWorld,reachFoot,keep,legs}){
   const arms=['L','R'].map(side=>({side,sign:side==='L'?1:-1,upper:model.getObjectByName('upper_arm.'+side),fore:model.getObjectByName('forearm.'+side)})).filter(a=>a.upper&&a.fore);
   const ready=arms.length===2&&legs.length===2;
   const paws=[...arms.map((a,i)=>({limb:a,arm:true,turn:i})),...legs.map((l,i)=>({limb:l,arm:false,sign:i?-1:1,turn:1-i}))].map(p=>({...p,at:null,from:V(),to:V(),t:1}));
-  let on=0,phase=null,lean=0,drop=0,dropV=0,lastSwing=1;
+  let on=0,hold=0,phase=null,lean=0,drop=0,dropV=0,lastSwing=1;
   /** Put an arm's paw on a world point, elbow out and down. */
   function reachHand(arm,target,weight){
     keep(arm.upper);keep(arm.fore);
@@ -43,6 +44,20 @@ export function createWallPose(model,{turnWorld,reachFoot,keep,legs}){
   return {ready,
     get paws(){return paws.map(p=>p.at&&p.at.clone());},
     update(dt,wall,{height,holds}={}){
+      if(ready&&wall?.mode==='swing'){
+        // Hanging from a rope: his whole body in line with it, one paw over the other, knees coming up as he swings forward.
+        const d=wall.ropeDir,up=V().set(-d[0],-d[2],d[1]).applyQuaternion(model.parent.getWorldQuaternion(Q()).invert()),h=wall.hand,at=o=>V().set(h[0]-d[0]*o,h[2]-d[2]*o,-(h[1]-d[1]*o));
+        on=wall.fly?clamp(on-dt/.1):clamp(on+dt/.1);model.rotation.x+=Math.atan2(up.z,up.y)*on;model.rotation.z-=up.x*on;
+        const ahead=clamp((wall.vx*Math.cos(wall.heading)+wall.vy*Math.sin(wall.heading))/9,-1,1);// He hangs behind the rope, his arms round it, and pivots at his paws, not his feet.
+        model.rotation.x-=ahead*.18*on;model.position.z+=(ahead*.18*1.2-HANG_M)*on;model.updateWorldMatrix(true,true);
+        // In the air between ropes he reaches for the next.
+        // What he reached he has hold of: the grip carries over the catch.
+        const reach=hold=wall.fly?Math.max(hold-dt/.12,ease(clamp((wall.flyTime/wall.fly.time-.45)/.4))):clamp(hold+dt/.1),next=wall.fly&&wall.fly.to;
+        arms.forEach((arm,i)=>reachHand(arm,next?V().set(next[0],next[2]-(i?.18:0),-next[1]):at(i?-.18:0),reach));
+        if(!wall.fly)for(const leg of legs)reachFoot(leg,leg.heel.getWorldPosition(V()).add(V().set(Math.cos(wall.heading),.35,-Math.sin(wall.heading)).multiplyScalar(.22*Math.max(0,ahead)*on)));
+        for(const p of paws)p.at=null;phase=null;drop=dropV=lean=0;return;
+      }
+      hold=0;
       if(ready&&wall?.wallPhase==='vault'&&wall.vaultAt){
         const a=wall.leapFrom,b=wall.leapTo,c=wall.vaultAt,far=Math.hypot(b[0]-a[0],b[1]-a[1])||1,w=plantPose(wall.jumpProgress??0,Math.hypot(c[0]-a[0],c[1]-a[1])/far);
         // His left paw, a little to that side of his line (wallN points back the way he came).

@@ -46,6 +46,10 @@ const defaults={reach_m:.3,min_clear_m:.5,face_m:1.6,run_min_mps:5,run_rise_mps:
 const rules=config=>({...defaults,...config.wall});
 const gravity=config=>config.jump?.gravity_mps2??9.81;
 const smooth=t=>t*t*(3-2*t);
+/** In a move of its own. Leaving a tree, a limb or the water says 'ground', which is on foot, as no mode is. */
+export const busy=s=>!!s.mode&&s.mode!=='ground';
+/** Whether he is asked to run: the client's running is `run_amount` (keys and a full stick); `run` alone is a script's, or Shift's. */
+const running=input=>(input.run_amount??(input.run?1:0))>.5;
 /** Whether his body (spheres at the knee, chest and head) is stopped moving from `a` to `b`: the
  * face he runs on sits a hand's width off, outside a sphere a hair smaller than his own. */
 const bodyBlocked=(world,r,a,b,at=[r+.05,.9,1.5])=>at.some(h=>world.hitTest?.([a[0],a[1],a[2]+h],[b[0],b[1],b[2]+h],r-.03));
@@ -176,7 +180,7 @@ function routeFoot(s,world,c){
 /** After walk.js's step (`s`, from `prev`): a ledge grab, a wall run, a run up a wall, a wall jump, or null. */
 export function wallMove(prev,s,input,dt,config,world){
   const c=rules(config);
-  if(prev.grounded&&input.jump&&!prev.jumpHeld&&!prev.mode&&world.tops){const over=bound(prev,input,config,world,c);if(over)return over;}
+  if(prev.grounded&&input.jump&&!prev.jumpHeld&&!busy(prev)&&world.tops){const over=bound(prev,input,config,world,c);if(over)return over;}
   if(s.grounded){
     const over=vault(prev,s,input,dt,config,world,c)??runOff(prev,s,input,config,world,c);if(over)return over;
     s.lastWall=null;s.wallCooldown=0;s.wallUpUsed=false;
@@ -186,7 +190,7 @@ export function wallMove(prev,s,input,dt,config,world){
     return hit&&!hit.solid&&pushesInto(input,hit.normal,.7)&&!world.hitTest?.([s.x,s.y,s.z+1.5],[s.x,s.y,s.z+2.2],config.radius_m)?onFace(s,hit.normal):null;
   }
   s.wallCooldown=Math.max(0,(prev.wallCooldown??0)-dt);
-  if(s.jumpPhase!=='airborne'||s.mode||s.sliding)return null;
+  if(s.jumpPhase!=='airborne'||busy(s)||s.sliding)return null;
   if(s.z-floorAt(world,s.x,s.y,s.z+.05)<c.min_clear_m)return null;
   const grab=ledgeGrab(s,input,world,config,c)??(s.wallCooldown>0?null:hangGrab(s,input,world,config,c));if(grab)return grab;
   const hit=wallContact(s,world,config);if(!hit)return null;
@@ -407,7 +411,7 @@ function bound(s,input,config,world,c){
  * vault_look_m out, lowest arc first, so he leaves the ground where a low arc just clears the crest. */
 function vault(prev,s,input,dt,config,world,c){
   const mag=Math.hypot(input.x??0,input.y??0),pace=Math.hypot(prev.vx??0,prev.vy??0);
-  if(!input.run||mag<.5||pace<c.vault_min_mps||!prev.grounded||prev.mode||s.mode||s.sliding||s.dodging||s.jumpPhase!=='grounded'||!world.hitTest?.contact)return null;
+  if(!running(input)||mag<.5||pace<c.vault_min_mps||!prev.grounded||busy(prev)||busy(s)||s.sliding||s.dodging||s.jumpPhase!=='grounded'||!world.hitTest?.contact)return null;
   if(s.balance&&s.balance.phase!=='steady')return null;
   const dx=input.x/mag,dy=input.y/mag,r=config.radius_m,o=[prev.x,prev.y,prev.z];
   if((prev.vx*dx+prev.vy*dy)/pace<.8)return null;
@@ -458,7 +462,7 @@ function flow(s,o,dir,far,z,rise,lifts,at,world,r,{on,pace,at:plant=null}){
 /** Running off the edge of a rock or log he is on top of, where the ground is a hop down: out over it, and on at his pace. */
 function runOff(prev,s,input,config,world,c){
   const mag=Math.hypot(input.x??0,input.y??0),pace=Math.hypot(prev.vx??0,prev.vy??0),r=config.radius_m;
-  if(!input.run||mag<.5||pace<c.mount_mps*.7||!prev.grounded||prev.mode||s.mode||s.sliding||s.dodging||s.jumpPhase==='airborne'||!(s.z>world.height(s.x,s.y)+.25))return null;
+  if(!running(input)||mag<.5||pace<c.mount_mps*.7||!prev.grounded||busy(prev)||busy(s)||s.sliding||s.dodging||s.jumpPhase==='airborne'||!(s.z>world.height(s.x,s.y)+.25))return null;
   const dx=input.x/mag,dy=input.y/mag,o=[prev.x,prev.y,prev.z],p=d=>[o[0]+dx*d,o[1]+dy*d],floor=d=>floorAt(world,...p(d),o[2]+config.max_step_m);if((prev.vx*dx+prev.vy*dy)/pace<.8)return null;
   let edge=0;while(edge<1.2&&!(floor(edge)<o[2]-config.max_step_m))edge+=.15;
   if(edge>=1.2||!NATURAL(world.hitTest?.contact?.(o,r)?.shape))return null;

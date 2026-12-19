@@ -66,7 +66,7 @@ export function buildRockLod(records,assets){
   intervalMaterial(source.material);if(DEADFALL[path])deadfallBark(source.material,DEADFALL[path]);const costs=shapes.map(g=>(g.index?.count??g.attributes.position.count)/3);stats.levels[path]=costs;stats.sourceTriangles+=source.triangles*instances.length;
   const tiles=new Map();for(const r of instances){const [x,y]=r.position_m,key=`${Math.floor(x/128)},${Math.floor(y/128)}`;if(!tiles.has(key))tiles.set(key,[]);tiles.get(key).push(r);}
   for(const [key,items]of tiles){
-   const matrices=items.map(r=>instanceMatrix(r.position_m,r.yaw_deg,r.scale,asset.primitives[0].local));
+   const matrices=items.map(r=>instanceMatrix(r.position_m,r.yaw_deg,r.scale,asset.primitives[0].local,false,r.pitch_deg));
    const tints=items.some(r=>r.tint)?items.map(r=>new T.Color(...(r.tint??[1,1,1]))):null;
    // Moraine stones drop out past 260 m per metre of size, where they are a pixel or two; the core's own rocks keep every distance.
    const far=items.map(r=>r.moraine?260*Math.max(...r.scale)*1.9:Infinity);

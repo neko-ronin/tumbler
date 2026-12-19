@@ -1,3 +1,19 @@
+# Rope swings and the natural landscape — web v0.20.0, 2026-12-19
+
+**Rope swings** (`shared/activities/swing.js`). Run at a rope and press **Space**: he catches it. Hold a direction to swing, and press
+**Space** again to fly to the next rope, or to be flung on if there is none. Fourteen lines hang from the forest's own limbs.
+
+**The river gorge** above the footbridge, 34 m across, is crossed on four ropes hung from two leaning redwoods (`gorgeCrossing` in
+`client/web/src3d/rope-swings.js`).
+
+**Free-running** (`shared/activities/wall.js`). At a run he goes over boulders and fallen logs. The first release of this answered only
+to Shift, and it and the wall moves stopped after a climb or a swim; both are fixed.
+
+**The landscape** is reshaped toward wild mountain country: moraine boulders, outcrops, talus, fallen trees, springs and climbing routes.
+
+**Not yet done:** the ropes have no sound, and the GPU cost of the two gorge trees is not measured. Record:
+`docs/reviews/natural-ground-2026-12-15/README.md`. Checks: `node --test shared/tests/swing.test.mjs client/web/tests/natural-ground.test.mjs`.
+
 # First greetings — web v0.19.0, 2026-12-19
 
 Hollis no longer says "Back again" to a player he has just met. A passing remark is not a meeting, for any of the cats; only lines

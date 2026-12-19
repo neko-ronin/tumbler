@@ -350,9 +350,10 @@ test('running, he vaults a chest-high boulder at full pace, springs onto a talle
   const walk=JSON.parse(readFileSync(new URL('../../../shared/characters/player.json',import.meta.url))).walk,height=()=>0;
   const field=(asset,kind,s,yaw_deg=0)=>({height,floorHeight:height,waterAt:()=>false,hitTest:buildWorldCollision({instances:[{id:'b',kind,asset,position_m:[0,0,kind==='boulder'?-.15*s:0],yaw_deg,scale:[s,s,s]}]},
     {[asset]:parseGLB(Uint8Array.from(readFileSync(new URL('../../../shared/geometry/'+asset,import.meta.url))).buffer)})});
-  const go=(world,{y=0,run=true,dt=1/60}={})=>{
-    let p={x:-12,y,z:0,speed:0,heading:0},slow=99,inside=0;const moves=[];
-    for(let t=0;t<6&&p.x<9;t+=dt){const q=stepMoves(p,{x:1,y:0,stick:[0,1],run},dt,walk,world);
+  // As the client sends it: running is run_amount, and `run` stays false without Shift.
+  const go=(world,{y=0,run=true,dt=1/60,mode}={})=>{
+    let p={x:-12,y,z:0,speed:0,heading:0,mode},slow=99,inside=0;const moves=[];
+    for(let t=0;t<6&&p.x<9;t+=dt){const q=stepMoves(p,{x:1,y:0,stick:[0,1],run:false,run_amount:run?1:0},dt,walk,world);
       if(q.wallPhase==='vault'&&p.wallPhase!=='vault')moves.push(q.vaultOn?'onto':q.vaultAt?'over':'off');
       if(t>1)slow=Math.min(slow,q.speed);if(world.hitTest([q.x,q.y,q.z+1],[q.x,q.y,q.z+1.3],.2))inside++;p=q;}
     return {p,slow,moves,inside};};
@@ -362,6 +363,8 @@ test('running, he vaults a chest-high boulder at full pace, springs onto a talle
     const a=go(low,{dt});assert.deepEqual(a.moves,['over']);assert.ok(a.p.x>=9&&a.slow>8.5&&!a.inside,`over a low one without losing pace (slowest ${a.slow.toFixed(1)})`);
     for(const [world,y] of [[tall,0],[log,8]]){const b=go(world,{y,dt});assert.deepEqual(b.moves,['onto','off']);assert.ok(b.p.x>=9&&b.slow>3.5&&!b.inside,`onto it and on (x ${b.p.x.toFixed(1)}, slowest ${b.slow.toFixed(1)})`);}
   }
+  // Climbing down a tree or wading out leaves him in mode 'ground', which is on foot too.
+  assert.deepEqual(go(low,{mode:'ground'}).moves,['over']);
   // The root plate stands 5 m: nothing to run over. And at a walk a rock is only a rock.
   assert.deepEqual(go(log,{y:0}).moves,[]);
   const w=go(low,{run:false});assert.deepEqual(w.moves,[]);assert.ok(w.p.x<-1,'a walk stops at it');
@@ -392,4 +395,23 @@ test('his soles stay out of the stone all the way over a vault',async()=>{
     const over=p.wallPhase==='vault',jump=p.jumpPhase&&p.jumpPhase!=='grounded'?p:null;pose(jump?'jump':'run',p.speed,{jump,wall:over?p:null,groundZ:p.z});
     if(over){frames++;for(const b of feet){const q=at(b);deepest=Math.max(deepest,(hitTest.floor(q.x,-q.z,q.y+1.5,0)??0)-q.y+sole);}}}
   cat.dispose();assert.ok(frames>10,`vaulted (${frames} frames)`);assert.ok(deepest<.02,`a sole ${deepest.toFixed(2)} m inside the stone`);
+});
+
+test('the gorge: two leaning trees whose solid shape is where they are drawn, four ropes a swing apart, hung under the trunks',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parseGLB}=await import('../src3d/glb.js');
+  const {buildWorldCollision}=await import('../src3d/collision.js');
+  const {instanceMatrix}=await import('../src3d/world.js');
+  const {gorgeCrossing,GORGE}=await import('../src3d/rope-swings.js');
+  const T=await import('../vendor/three.module.min.js');
+  const {logs,ropes}=gorgeCrossing(x=>Math.abs(x-GORGE.x)<GORGE.half?-13:0),asset='deadfall/fallen_redwood.glb';
+  assert.equal(ropes.length,4);
+  for(let i=1;i<4;i++){const d=Math.hypot(ropes[i].x-ropes[i-1].x,ropes[i].y-ropes[i-1].y);assert.ok(d>6&&d<13.5,`hop ${d.toFixed(1)} m`);}
+  for(const r of ropes)assert.ok(r.len>3&&r.z-r.len<0&&r.z-r.len>-1.5,'its end hangs just past the rim');
+  const hit=buildWorldCollision({instances:logs.map((l,i)=>({...l,id:'l'+i,kind:'log'}))},{[asset]:parseGLB(Uint8Array.from(readFileSync(new URL('../../../shared/geometry/'+asset,import.meta.url))).buffer)});
+  for(const l of logs)for(const along of [6,12,18]){
+    const p=new T.Vector3(along,1.2*(1-.5*along/22),0).applyMatrix4(instanceMatrix(l.position_m,l.yaw_deg,l.scale,null,false,l.pitch_deg)),c=[p.x,-p.z,p.y];
+    assert.ok(hit([c[0],c[1],c[2]+3],[c[0],c[1],c[2]-3],.1),`solid ${along} m up the trunk`);
+    assert.ok(!hit([c[0],c[1],c[2]-2],[c[0],c[1],c[2]-2.4],.1),'open air under it');
+  }
 });
