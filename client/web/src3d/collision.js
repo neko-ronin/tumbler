@@ -49,9 +49,9 @@ function readAsset(key,asset,freeride){
     return {trunk:radialProfile(positions(prims.filter(p=>!foliage(p))),{band_m:2,to_h:base}),top_h:base,climb_top_h:top,
       crown:radialProfile(leaves,{band_m:1,percentile:.9})};
   }
-  // The tree village (its trees' decks, galleries and stairs, and the skybridges) and the trails' footbridges are
-  // walked on, not only around.
-  const tree=key.startsWith('arboreal/village_tree'),solid=tree?prims.filter(p=>!foliage(p)):prims,walkable=key.startsWith('arboreal/')||key.startsWith('footbridge/');
+  // The tree village (its trees' decks, galleries and stairs, and the skybridges), the trails' footbridges and the
+  // moraine boulders (moraine.js) are walked on, not only around.
+  const tree=key.startsWith('arboreal/village_tree'),solid=tree?prims.filter(p=>!foliage(p)):prims,walkable=key.startsWith('arboreal/')||key.startsWith('footbridge/')||key==='waterside/river_rock.glb'||key==='waterside/split_rock.glb'||key.startsWith('waterside/drift_log')||key.startsWith('deadfall/');
   const tris=triangles(solid);
   return {crown:tree?radialProfile(positions(prims.filter(foliage)),{band_m:1,percentile:.9}):null,walkable,
     mesh:meshAsset(tris,2,{floors:walkable}),edges:freeride?grindEdges(tris,freeride):null,boxes:solid.map(p=>({box:p.geometry.boundingBox,matrix:p.local}))};
@@ -84,7 +84,7 @@ export function buildWorldCollision(placement,assets,treePlan=null,branchData=nu
       return;
     }
     if(entry.crown?.length)shapes.push(crownShape({id:id('crown'),x,y,base_z:z,scale:s,profile:entry.crown}));
-    const kind=i.kind==='blimp'?'generator':'structure';
+    const kind=i.kind==='blimp'?'generator':i.kind==='boulder'||i.kind==='log'?i.kind:'structure';
     if(scale.every(v=>v===scale[0])){
       const matrix=SCENE_TO_CORE.clone().multiply(instanceMatrix(i.position_m,i.yaw_deg,i.scale)).elements;
       shapes.push(meshShape({id:id('mesh'),asset:entry.mesh,kind,matrix,walkable:entry.walkable}));

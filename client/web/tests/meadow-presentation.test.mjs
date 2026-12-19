@@ -12,10 +12,12 @@ test('meadow wind stays at fixed world positions and preserves the signed shared
     field.update(0);
     assert.deepEqual(visited,[[-10,10,2],[10,10,22],[-10,-10,-18],[10,-10,2]]);
     assert.deepEqual(style.meadowAirGrid.value.toArray(),[-20,-20,40,2]);
-    for(const texture of field.textures){
-      assert.equal(texture.minFilter,T.NearestFilter);assert.equal(texture.magFilter,T.NearestFilter);
+    const texture=field.texture;
+    assert.equal(texture.minFilter,T.NearestFilter);assert.equal(texture.magFilter,T.NearestFilter);
+    assert.equal(texture.image.width,2*field.size,'both time samples share one texture, side by side');
+    for(const layer of [0,1]){
       visited.forEach(([x,y,z],i)=>{
-        const a=texture.image.data.subarray(i*4,i*4+4);
+        const at=(Math.floor(i/field.size)*2*field.size+layer*field.size+i%field.size)*4,a=texture.image.data.subarray(at,at+4);
         assert.ok(Math.abs(a[0]-x*.1)<1e-6);assert.ok(Math.abs(a[1]+y*.2)<1e-6);
         assert.equal(a[2],-z);assert.ok(Math.abs(a[3]-.3)<1e-6);
       });
@@ -28,14 +30,15 @@ test('meadow wind stays at fixed world positions and preserves the signed shared
 test('meadow weather samples crossfade continuously, including a sign reversal',()=>{
   let speed=4;
   const field=createMeadowAir(()=>({wx:speed,wy:0,lift:0,intensity:0}),{height:()=>0},{size:2,hz:4});
-  const displayed=()=>T.MathUtils.lerp(style.meadowAirFrom.value.image.data[0],style.meadowAirTo.value.image.data[0],style.meadowAirMix.value);
+  const value=layer=>style.meadowAir.value.image.data[layer*field.size*4];
+  const displayed=()=>T.MathUtils.lerp(value(style.meadowAirLayers.value.x),value(style.meadowAirLayers.value.y),style.meadowAirMix.value);
   try{
     field.update(0);assert.equal(displayed(),4);
     speed=-4;field.update(.25);assert.equal(displayed(),4,'new sample begins at the old visible vector');
     field.update(.125);assert.equal(displayed(),0,'a reversal interpolates signed velocity, not angle');
     field.update(.125);assert.equal(displayed(),-4,'swapping buffers preserves the last interpolated value');
-    const disposed=[];for(const t of field.textures)t.addEventListener('dispose',()=>disposed.push(t));
-    field.dispose();assert.equal(new Set(disposed).size,2);
+    const disposed=[];field.texture.addEventListener('dispose',()=>disposed.push(field.texture));
+    field.dispose();assert.equal(disposed.length,1);
   }finally{field.dispose();}
 });
 
@@ -302,7 +305,8 @@ test('aerial grass reaches visible distant ground and culls by the actual camera
   };
   try{
     let visible=check(new T.Vector3(0,30,-180));
-    for(const point of [new T.Vector3(0,30,-400),new T.Vector3(96,30,-500),new T.Vector3(-96,30,-500)]){
+    // Inside the distant cards' 400 m reach (round 19), well past the old 210 m fade.
+    for(const point of [new T.Vector3(0,30,-300),new T.Vector3(96,30,-350),new T.Vector3(-96,30,-350)]){
       assert.ok(frustum.containsPoint(point),'test point is actually in the view');
       assert.ok(visible.some(m=>m.name===`grass_distant_${Math.floor(point.x/48)}_${Math.floor(-point.z/48)}`),'visible ground beyond the old 210 m fade must have grass');
     }

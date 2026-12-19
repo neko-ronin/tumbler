@@ -597,7 +597,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     const basis=view==='first'||state.mode==='stair'?yaw:movementYaw;
     forward.set(-Math.sin(basis),0,-Math.cos(basis));side.set(Math.cos(basis),0,-Math.sin(basis));
     const movement=forward.clone().multiplyScalar(y).addScaledVector(side,x);
-    const before=state.speed??0,beforeMode=state.mode,fromX=state.x,fromY=state.y;
+    const before=state.speed??0,beforeMode=state.mode,fromX=state.x,fromY=state.y,fromZ=state.z;
     const water=options.walkHeight?.waterAt;
     const busy=character.attacking===true;
     const stunned=onGroundMoves()&&options.combatStun?.();
@@ -607,7 +607,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     // A dev puppet (client/web/tools/puppet.cjs) steers in the world frame instead of the camera's, through the
     // same walking, balance and collision as a player. It returns {x, y, run} (x east, y north) or null to let go.
     const drive=puppet?.(state);
-    if(drive){input.x=drive.x;input.y=drive.y;input.stick=[0,Math.hypot(drive.x,drive.y)];input.run=!!drive.run;input.run_amount=drive.run?1:0;input.jump=!!drive.jump;}
+    if(drive){input.x=drive.x;input.y=drive.y;input.stick=drive.stick??[0,Math.hypot(drive.x,drive.y)];input.run=!!drive.run;input.run_amount=drive.run?1:0;input.jump=!!drive.jump;}
     // On a stair, what the stick meant when it was pressed (up or down the flight, out over the rail)
     // holds while it stays put: the camera orbits round him and changes sides under a held push.
     if(state.mode==='stair'&&!drive&&(x||y)){
@@ -619,7 +619,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     }else stairIntent=null;
     if(tape&&dt>0)tape.frames.push([1,input,Math.round(dt*1e4)/1e4]);
     state=stepMoves(state,input,dt,characterConfig.walk,
-      {height:walkHeight,hitTest,waterAt:water,floorHeight:options.walkHeight?.floorHeight??options.floorHeight??height,balance:options.balance,iceAt:options.walkHeight?.iceAt,skate:options.skate});
+      {height:walkHeight,hitTest,waterAt:water,floorHeight:options.walkHeight?.floorHeight??options.floorHeight??height,balance:options.balance,holds:options.holds,tops:options.tops,iceAt:options.walkHeight?.iceAt,skate:options.skate});
     // The cats and his parked wagon are solid to him (shared/play/contact.js), where the ground beside them holds him.
     if(options.solids&&state.grounded!==false&&(!state.mode||state.mode==='ground')){
       const at=pushClear(state,.3,options.solids(state)),z=at&&safeWalkGround(at[0],at[1],characterConfig.walk,walkHeight,hitTest);
@@ -638,12 +638,12 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     const climbing=state.mode==='climb',
       // Stepping off the bark onto the floor is already walking to look at, even
       // though the core still reports the climb until the eased step ends.
-      onBark=climbing&&state.climbPhase!=='dismount',branching=state.mode==='branch',swimming=state.mode==='swim';
+      onBark=climbing&&state.climbPhase!=='dismount'||state.mode==='wall'&&['face','hang','leap'].includes(state.wallPhase),branching=state.mode==='branch',swimming=state.mode==='swim';
     character.object.position.set(state.x,state.z,-state.y);
     // Where the model faces now versus where it travels: a big gap asks for a pivot.
     const facing=new T.Vector3(0,0,1).applyQuaternion(character.object.quaternion),goalYaw=state.heading+Math.PI/2,turn=goalYaw-Math.atan2(facing.x,facing.z);
     // Running along a wall he leans into it (the model's +X is his left).
-    const walling=state.mode==='wall'&&state.wallPhase!=='mantle',wallRun=walling&&state.wallPhase==='run';
+    const walling=state.mode==='wall'&&!['mantle','face','leap','hang','bound'].includes(state.wallPhase),wallRun=walling&&state.wallPhase==='run';
     if(onBark)character.object.quaternion.setFromAxisAngle(new T.Vector3(0,1,0),state.heading+Math.PI/2);
     else if(state.speed>0||walling){
       const goal=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),state.heading+Math.PI/2);
@@ -651,13 +651,18 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
       character.object.quaternion.slerp(goal,1-Math.exp(-dt*14));
     }
     const jumping=state.jumpPhase&&state.jumpPhase!=='grounded';
+    // On rock: which way he is moving over the face [across, up], 0..1, for his reaching paws and the climbing clip under them.
+    const onRock=onBark&&state.mode==='wall'?state:null;let rock=null,rockClimb=null;
+    if(onRock){const n=state.wallN,dx=(state.x-fromX)/Math.max(dt,1e-3),dy=(state.y-fromY)/Math.max(dt,1e-3),up=(state.z-fromZ)/Math.max(dt,1e-3),across=dx*-n[1]+dy*n[0];
+      const still=state.wallPhase!=='face'||Math.hypot(across,up)<.25;rock={...state,stride:[Math.max(-1,Math.min(1,across/1.8)),Math.max(-1,Math.min(1,up/2.2))]};
+      rockClimb={climbPhase:still?'grip':undefined,vz:up,around:across};}
     // On a village stair: the treads under each foot, and the vault and handrail slide scrubbed by
     // the core's own progress (the rail slide loops on its clock).
     const stair=state.mode==='stair'?state:null,stairClips=characterConfig.stair_clips;
     const stairName=stair&&stairClips?{vault:stairClips.vault,rail:stairClips.rail}[stair.stairPhase]:null,stairClip=character.actions?.[stairName]?stairName:null;
     const clipLength=stairClip?character.actions[stairClip].getClip().duration:1;
     const stairTime=!stairClip?undefined:stair.stairPhase==='vault'?(stair.stairProgress??0)*clipLength:stair.stairTime%clipLength;
-    const floorUnder=stair?(x,y)=>stair.stairPhase==='walk'||stair.stairPhase==='hop'?stairFloor(stair.stair,stair.u,x,y):stair.z-2:state.deck?()=>state.groundZ:characterHeight;
+    const floorUnder=state.mode==='wall'&&['face','hang','leap'].includes(state.wallPhase)?()=>state.z-2:stair?(x,y)=>stair.stairPhase==='walk'||stair.stairPhase==='hop'?stairFloor(stair.stair,stair.u,x,y):stair.z-2:state.deck?()=>state.groundZ:characterHeight;
     const bal=state.balance,down=bal&&bal.phase!=='steady'&&bal.phase!=='stumble';
     if(bal){const p=options.balance.config.phases;bal.progress=bal.phase==='trip'?bal.t/p.trip_s:bal.phase==='recover'?bal.t/p.recover_s:0;}
     // The gait follows the speed the feet actually have, not a key.
@@ -667,7 +672,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     if(blade&&!down&&!jumping&&!state.sliding&&!state.dodging&&state.speed>.3)
       character.update(dt,'idle',state.speed,{...options.skateRig.stride(dt,{speed:state.speed,pushing:Math.hypot(input.x,input.y)>.1,scale:characterConfig.scale}),balance:bal,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,groundZ:state.z});
     else{character.object.position.y+=blade;
-    character.update(dt,onBark?'climb':swimming?'swim':down?'balance':walling?'run':jumping?'jump':state.speed>.05?gait:'idle',swimming?Math.hypot(state.speed,state.vz??0):walling?Math.max(state.wallSpeed,characterConfig.walk.run_mps*.7):state.speed,{balance:bal,slide:state.sliding||state.dodging?state:null,climb:onBark?state:null,swim:swimming?state:null,jump:jumping&&!climbing&&!swimming&&!walling?state:null,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,facing:state.speed>.05?Math.atan2(Math.sin(turn),Math.cos(turn)):0,groundZ:branching||walling?state.z:stair?state.z-(state.hopZ??0):floorUnder(state.x,state.y)+blade,groundHeight:branching||walling?()=>state.z:blade?(x,y)=>floorUnder(x,y)+blade:floorUnder,knock:state.knock,knockSide:state.knockSide,bodyClip:stairClip??undefined,bodyTime:stairTime});}
+    character.update(dt,onBark?'climb':swimming?'swim':down?'balance':walling?'run':jumping?'jump':state.speed>.05?gait:'idle',swimming?Math.hypot(state.speed,state.vz??0):walling?Math.max(state.wallSpeed,characterConfig.walk.run_mps*.7):state.speed,{balance:bal,slide:state.sliding||state.dodging?state:null,climb:onBark?rockClimb??state:null,wall:rock,holds:options.holds,rockHeight:walkHeight,swim:swimming?state:null,jump:jumping&&!climbing&&!swimming&&!walling?state:null,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,facing:state.speed>.05?Math.atan2(Math.sin(turn),Math.cos(turn)):0,groundZ:branching||walling?state.z:stair?state.z-(state.hopZ??0):floorUnder(state.x,state.y)+blade,groundHeight:branching||walling?()=>state.z:blade?(x,y)=>floorUnder(x,y)+blade:floorUnder,knock:state.knock,knockSide:state.knockSide,bodyClip:stairClip??undefined,bodyTime:stairTime});}
     if(parkedWing)rig.userData.flightUpdate?.(dt,parkedWing);
     const profile=policy();let distanceFollow=false,distanceEase=0,distanceStart=false;
     // Tag: the camera looks past him along the line to the other player, a little to one side so he

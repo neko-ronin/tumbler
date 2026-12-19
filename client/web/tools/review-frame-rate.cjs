@@ -32,6 +32,15 @@ const poses={
   const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.addInitScript(()=>Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[]}));
+  // REVIEW_DATA_REV=<commit> with REVIEW_DATA_FILES=<regex>: the matching files of that commit are served in place of
+  // today's (e.g. the world data from before a rebuild under today's code), to split a cost between code and data.
+  if(process.env.REVIEW_DATA_REV){
+   const git=(...a)=>require('node:child_process').execFileSync('git',a,{maxBuffer:1<<28});
+   const rev=git('rev-parse','--verify','--end-of-options',process.env.REVIEW_DATA_REV+'^{commit}').toString().trim(),only=new RegExp(process.env.REVIEW_DATA_FILES||'^shared/world/out/');
+   const changed=git('diff','--name-only','-z','--diff-filter=a',rev,'--','client/web','shared').toString().split('\0').filter(f=>f&&only.test(f));
+   report.dataRev=rev;report.dataFiles=changed;
+   for(const file of changed){const body=git('show',`${rev}:${file}`);await page.route(`**/${file}*`,route=>route.fulfill({body,...(file.endsWith('.json')?{contentType:'application/json'}:{})}));}
+  }
   report.query=process.env.REVIEW_QUERY||'';await page.goto(report.url+'/client/web/scene.html'+report.query);
   await page.waitForFunction(()=>window.tumbler&&document.body.classList.contains('ready'),null,{timeout:240000});
   await page.evaluate(()=>{

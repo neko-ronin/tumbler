@@ -1,3 +1,4 @@
+import {bakeRockDetail} from './rock-bake.js';
 import {createFirstPersonFlight} from './first-person-flight.js';
 import {forestSpacing} from '../../../shared/activities/forest-spacing.js';
 import {createParaGuide} from './para-guide.js';
@@ -13,6 +14,10 @@ import {createRiverGranite} from '../../../shared/activities/river-surface.js';
 import {buildRiverGranite} from './river-granite.js';
 import {createAirCues,createMeadowAir} from './air-cues.js';
 import {packMeadowStands,meadowDrynessAt,waterFieldSampler} from './meadow-shading.js';
+import {chooseStoneSites,stoneSite,stoneClearing,seepScore,seepSite,deadfallSite,screeScore,screeFan,outcropScore,outcropSite,logClearing,talusAt,talusApron} from './moraine.js';
+import {traceRill,rillClearing,rillBanks,rillWaterAt,buildRills} from './rills.js';
+import {chooseRoutes,routeHolds,routeStones,holdFinder,boulderRun,rockTops} from './climb-routes.js';
+import {ledgePlants,logFerns,buildMountainPlants} from './mountain-plants.js';
 /** Browser composition only: the core remains the source of the world. */
 import * as T from '../vendor/three.module.min.js';
 import { createOrbitControls } from './controls.js';
@@ -209,12 +214,16 @@ export async function main() {
   // Each detailed bed replaces the raster where it lies; they do not overlap.
   const detail={height:(x,y)=>riverSurface.height(x,y)??gorgeSurface.height(x,y),granite:(x,y)=>riverSurface.granite(x,y)??gorgeSurface.granite(x,y)};
   const ground = new GroundSampler(blockGrid, farGrid, detail.height, geologyHeight);
+  // Far rock detail baked once (rock-bake.js); without it the shader keeps computing the patterns live.
+  let rockBake=null;try{const t=performance.now();rockBake=bakeRockDetail(renderer,ground);rockBake.ms=performance.now()-t;}catch(error){console.warn('rock bake skipped:',error.message);}
   status.textContent = 'Opening the meadow…';
   loading.phase('Unpacking the meadow, homes and trees…',1);
   // Bounded parallel loading avoids a serial network waterfall and limits peak
   // parsing memory. Source bytes fall out of scope as each asset is decoded.
   const paths = [...new Set([...placement.instances.map(i => i.asset),...habitats.plantings.map(i=>i.asset),...aquatic.plantings.map(i=>i.asset),'waterside/duck.glb',...meadowData.species.map(i=>i.asset),'waterside/river_fish.glb','waterside/fish_tail.glb','waterside/frog.glb','waterside/dragonfly_wings.glb',flightConfig.wing_asset,flightConfig.motor_asset,...Object.values(flightConfig.modes).map(m=>m.wing_asset).filter(Boolean),...Object.values(rideConfig.modes).map(m=>m.asset),freerideConfig.unicycle.asset,freerideConfig.wing.asset])];
   for(const path of [characterConfig.asset,...treePlan.stages.map(stage=>stage.asset),...Object.values(treePlan.profiles??{}).flatMap(p=>p.stages.map(s=>s.asset))])if(!paths.includes(path))paths.push(path);
+  // Stone sites (moraine.js) place these after loading, so they must be fetched up front.
+  for(const path of ['waterside/river_rock.glb','waterside/sedge.glb','waterside/gravel.glb','waterside/reeds.glb','waterside/split_rock.glb','climb/hold.glb','deadfall/fallen_redwood.glb','deadfall/fallen_limb.glb','meadow/flower_cluster_white.glb','meadow/flower_cluster_violet.glb','meadow/flower_cluster_red.glb','meadow/flower_cluster_orange.glb'])if(!paths.includes(path))paths.push(path);
   paths.push(riverData.geometry,gorgeData.geometry);
   const assets = {};
   for(const path of geologyData?.meshes??[])if(!paths.includes(path))paths.push(path);
@@ -339,7 +348,12 @@ export async function main() {
   const trail=createTrailSampler(worldmap),surfaceAt=createSurfaceSampler(rideConfig,snowAt,trail);
   const snowTexture=new T.DataTexture(Uint8Array.from(snowAt.depth,d=>Math.round(Math.min(1,d/snowStamp.model.max_depth_m)*255)),snowAt.resolution,snowAt.resolution,T.RedFormat);
   snowTexture.minFilter=snowTexture.magFilter=T.LinearFilter;snowTexture.needsUpdate=true;style.snow.value=snowTexture;
-  const forestFloor=buildForestFloor(forestCover,forestSoil,ground,snowAt,(x,y)=>surfaceAt(x,y)==='trail');scene.add(forestFloor.group);
+  // Deadfall glades (placed below) bring ferns and litter out round their fallen trees: within 9 m of one the floor
+  // reads as forest. The list fills before the floor's first update.
+  const deadfallFerns=[],fernBoost=(x,y,v)=>{for(const [fx,fy] of deadfallFerns){const d=Math.hypot(x-fx,y-fy);if(d<9)v=Math.max(v??0,.9*(1-d/9)**.7);}return v;};
+  const floorField={sample:(x,y)=>fernBoost(x,y,forestSoil.sample(x,y)),sampleCover:forestSoil.sampleCover?(x,y)=>fernBoost(x,y,forestSoil.sampleCover(x,y)):undefined};
+  let underLog=()=>false;  // set once the deadfall logs are placed, before the floor's first update
+  const forestFloor=buildForestFloor(forestCover,floorField,ground,snowAt,(x,y)=>surfaceAt(x,y)==='trail'||underLog(x,y));scene.add(forestFloor.group);
   // ONE reading of the shared grass stamp: how much sunlit sward each cell carries, 0..255.
   // The terrain's sward tint, the blades, balance and footsteps all read it, so no ground is
   // painted green without grass or grows grass the terrain does not paint (ground-seams
@@ -373,12 +387,92 @@ export async function main() {
   // The scene is drawn into the cloud pass's 4-sample target, not the canvas (which has no antialias of its own), so
   // the grass's alpha-to-coverage keys off that target's samples. Reading the canvas's SAMPLES (0) fell back to
   // alpha hash, whose dither crawls across the meadow (the user, 2026-12-14).
+  // Focused stone sites (moraine.js): rockfall toes and perched erratics on open meadow, clear of
+  // water, trails and anything placed. The sward is untouched except exactly under each stone.
+  const siteStart=performance.now(),placedNear=new Set();
+  for(const p of placement.instances){const [px,py]=p.position_m??[];if(px==null)continue;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)placedNear.add(`${Math.floor(px/16)+dx},${Math.floor(py/16)+dy}`);}
+  const siteSoil=(x,y)=>landscapeGrid.sample(x,y)??ground.height(x,y)??0,candidates=[];
+  for(let x=-2000;x<2000;x+=32)for(let y=-2000;y<2000;y+=32){
+    if(coverAmount(grassCover,x,y)<.75||placedNear.has(`${Math.floor(x/16)},${Math.floor(y/16)}`)||waterField(x,y).distance<14)continue;
+    if([[0,0],[12,0],[-12,0],[0,12],[0,-12]].some(([dx,dy])=>surfaceAt(x+dx,y+dy)==='trail'))continue;
+    candidates.push([x,y]);
+  }
+  const stones=[],sitePlants=[],sites=chooseStoneSites(candidates,siteSoil);
+  for(const site of sites){
+    const gx=siteSoil(site.x+4,site.y)-siteSoil(site.x-4,site.y),gy=siteSoil(site.x,site.y+4)-siteSoil(site.x,site.y-4),g=Math.hypot(gx,gy)||1;
+    const made=stoneSite(site,(x,y)=>ground.height(x,y),[-gx/g,-gy/g]);
+    stones.push(...made.stones.filter(r=>surfaceAt(r.position_m[0],r.position_m[1])!=='trail'));sitePlants.push(...made.plants);
+  }
+  // Spring seeps (moraine.js): hollows where water gathers on gentle ground, away from the stone sites.
+  const seeps=chooseStoneSites(candidates,siteSoil,{score:seepScore,spacing:220,max:24,threshold:.5,avoid:sites});
+  for(const site of seeps)sitePlants.push(...seepSite(site,(x,y)=>ground.height(x,y)).plants);
+  // Scree fans (moraine.js) under the steepest faces, and deadfall glades at forest edges on gentle ground.
+  // Deadfall wants the forest's edge, which the stone sites' candidates keep well away from (trees are placed
+  // things): its own candidates are on grass near forest, with no placed thing within about 8 m.
+  const nearTree=new Set();for(const p of placement.instances){const [px,py]=p.position_m??[];if(px==null)continue;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)nearTree.add(`${Math.floor(px/5)+dx},${Math.floor(py/5)+dy}`);}
+  // Scree lies at cliff toes, where the sward thins and the stone sites' candidates seldom reach.
+  const toeCandidates=[];
+  for(let x=-2000;x<2000;x+=16)for(let y=-2000;y<2000;y+=16){
+    if(coverAmount(grassCover,x,y)<.25||nearTree.has(`${Math.floor(x/5)},${Math.floor(y/5)}`)||waterField(x,y).distance<10||surfaceAt(x,y)==='trail')continue;
+    toeCandidates.push([x,y]);
+  }
+  const screes=chooseStoneSites(toeCandidates,siteSoil,{score:screeScore,spacing:180,max:20,threshold:.4,avoid:[...sites,...seeps]});
+  for(const site of screes){
+    // Downhill is away from the face: the steepest rise of the twelve directions screeScore looked in, reversed.
+    let best=0,dir=[0,-1];for(let k=0;k<12;k++){const a=k*Math.PI/6,r=siteSoil(site.x+Math.cos(a)*30,site.y+Math.sin(a)*30);if(r>best){best=r;dir=[-Math.cos(a),-Math.sin(a)];}}
+    const made=screeFan(site,(x,y)=>ground.height(x,y),dir);
+    stones.push(...made.stones.filter(r=>surfaceAt(r.position_m[0],r.position_m[1])!=='trail'));sitePlants.push(...made.plants);
+  }
+  const edgeSoil=(x,y)=>{const f=forestSoil.sample(x,y)??0,slope=Math.hypot(siteSoil(x+4,y)-siteSoil(x-4,y),siteSoil(x,y+4)-siteSoil(x,y-4))/8;return (f>.04&&f<.5?1:0)*(1-Math.min(1,slope/.2))*(.6+.4*Math.min(1,(f-.04)/.12));};
+  const edgeCandidates=[];
+  for(let x=-2000;x<2000;x+=16)for(let y=-2000;y<2000;y+=16){
+    const f=forestSoil.sample(x,y)??0;if(f<.04||f>.5||coverAmount(grassCover,x,y)<.5||nearTree.has(`${Math.floor(x/5)},${Math.floor(y/5)}`)||waterField(x,y).distance<14)continue;
+    if([[0,0],[6,0],[-6,0],[0,6],[0,-6]].some(([dx,dy])=>surfaceAt(x+dx,y+dy)==='trail'))continue;
+    edgeCandidates.push([x,y]);
+  }
+  const deadfalls=chooseStoneSites(edgeCandidates,siteSoil,{score:edgeSoil,spacing:220,max:18,threshold:.5,avoid:[...sites,...seeps,...screes]}),logs=[];
+  for(const site of deadfalls){const made=deadfallSite(site,(x,y)=>ground.height(x,y));logs.push(...made.logs);sitePlants.push(...made.plants);deadfallFerns.push([site.x,site.y]);}
+  stones.push(...logs);
+  // Granite outcrops (moraine.js) on knoll crowns: bedrock breaking through, solid and climbable.
+  let runs=[];
+  const outcrops=chooseStoneSites(toeCandidates,siteSoil,{score:outcropScore,spacing:200,max:16,threshold:.5,avoid:[...sites,...seeps,...screes,...deadfalls]});
+  for(const site of outcrops){const made=outcropSite(site,(x,y)=>ground.height(x,y));stones.push(...made.stones.filter(r=>surfaceAt(r.position_m[0],r.position_m[1])!=='trail'));sitePlants.push(...made.plants);}
+  // The mountains: talus aprons (moraine.js) at the feet of the faces, junipers and wind-shorn pines
+  // (mountain-plants.js) on their ledges. Never on a trail, in snow or water, or through a tree.
+  const atTree=new Set();for(const p of placement.instances){const [px,py]=p.position_m??[];if(px==null)continue;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)atTree.add(`${Math.floor(px/2.5)+dx},${Math.floor(py/2.5)+dy}`);}
+  const groundAt=(x,y)=>ground.height(x,y),clearOfTrees=(x,y)=>!atTree.has(`${Math.floor(x/2.5)},${Math.floor(y/2.5)}`),clearOf=(x,y)=>clearOfTrees(x,y)&&surfaceAt(x,y)!=='trail'&&snowAt(x,y)<.05&&waterField(x,y).distance>6;
+  const talusCandidates=[],talusDown=new Map();
+  for(let x=-2400;x<2400;x+=20)for(let y=-2400;y<2800;y+=20){
+    const t=talusAt(x,y,groundAt);if(t.score>.3&&groundAt(x,y)<1000&&clearOf(x,y)){talusCandidates.push([x,y]);talusDown.set(`${x},${y}`,t);}
+  }
+  const taluses=chooseStoneSites(talusCandidates,groundAt,{score:(x,y)=>talusDown.get(`${x},${y}`).score,spacing:30,max:70,threshold:.4});
+  for(const site of taluses)stones.push(...talusApron(site,groundAt,talusDown.get(`${site.x},${site.y}`).down).filter(r=>clearOf(r.position_m[0],r.position_m[1])));
+  // Lines of stones to run and jump along (climb-routes.js), each leading up to an outcrop from the open ground beside it.
+  runs=outcrops.filter(site=>groundAt(site.x,site.y)<320).map(site=>boulderRun(site,groundAt,(x,y)=>clearOf(x,y)&&!stones.some(r=>r.scale[0]>.9&&Math.hypot(r.position_m[0]-x,r.position_m[1]-y)<2.2+r.scale[0]*.7&&Math.hypot(r.position_m[0]-site.x,r.position_m[1]-site.y)>11))).filter(Boolean).slice(0,8);
+  stones.push(...runs.flat());
+  // Climbing routes (climb-routes.js) up the cliffs he can walk to and stand on top of; nothing grows across them.
+  const routes=chooseRoutes([-2000,-2000,2000,2200],groundAt,clearOf).map(route=>({...route,holds:routeHolds(route,groundAt)})).filter(r=>r.holds.length>=5);
+  for(const route of routes)stones.push(...routeStones(route,route.holds,groundAt));
+  const findHolds=holdFinder(routes.flatMap(r=>r.holds));
+  // Grass steps aside under each stone and along each fallen trunk; the forest floor's ferns too (underLog below).
+  const underStoneOnly=stoneClearing(stones.filter(r=>!r.deadfall));underLog=logClearing(logs);
+  // Each spring's water runs downhill from it (rills.js), round stones, trunks and trees, to open water or a low spot.
+  const rills=seeps.map(site=>traceRill(site,groundAt,{open:(x,y)=>clearOfTrees(x,y)&&!underStoneOnly(x,y)&&!underLog(x,y),isWater:(x,y)=>{const w=waterField(x,y);return w.distance<1&&groundAt(x,y)<w.level+.1;}})).filter(Boolean);
+  const rillStones=[],rillFerns=[];
+  for(const line of rills){const made=rillBanks(line,groundAt);rillStones.push(...made.stones.filter(r=>surfaceAt(r.position_m[0],r.position_m[1])!=='trail'));rillFerns.push(...made.ferns.filter(f=>surfaceAt(f[0],f[1])!=='trail'));sitePlants.push(...made.plants.filter(p=>surfaceAt(p.position_m[0],p.position_m[1])!=='trail'));}
+  stones.push(...rillStones);
+  const rillWater=buildRills(rills,groundAt,rillStones),rillAt=rillWaterAt(rills,groundAt),inRill=rillClearing(rills),underLogOnly=underLog;scene.add(rillWater.group);
+  underLog=(x,y)=>underLogOnly(x,y)||inRill(x,y);
+  const mountainPlants=buildMountainPlants([...ledgePlants([-3000,-3000,3000,4000],groundAt,(x,y)=>coverAmount(grassCover,x,y)<.15&&clearOf(x,y)&&!findHolds(x,y,groundAt(x,y),5).length),...logs.filter(l=>l.asset.endsWith('fallen_redwood.glb')).flatMap(logFerns),...rillFerns]);
+  scene.add(mountainPlants.group);
+  ground.underStone=(x,y)=>underStoneOnly(x,y)||underLog(x,y);
+  style.cover.value.userData.stoneSites={sites:sites.map(s=>[s.x,s.y,+s.score.toFixed(2)]),seeps:seeps.map(s=>[s.x,s.y,+s.score.toFixed(2)]),screes:screes.map(s=>[s.x,s.y]),deadfalls:deadfalls.map(s=>[s.x,s.y]),deadfallLogs:logs.filter(l=>l.asset.endsWith('fallen_redwood.glb')).map(l=>[...l.position_m.map(v=>+v.toFixed(2)),+l.yaw_deg.toFixed(1),+l.scale[0].toFixed(2)]),outcrops:outcrops.map(s=>[s.x,s.y]),taluses:taluses.map(s=>[s.x,s.y]),mountainPlants:mountainPlants.stats,runs:runs.map(r=>r.map(b=>[...b.position_m.map(v=>+v.toFixed(1)),+b.scale[0].toFixed(2)])),routes:routes.map(r=>({foot:r.path[0].map(v=>+v.toFixed(1)),top:r.path.at(-1).map(v=>+v.toFixed(1)),rise:+r.rise.toFixed(0),holds:r.holds.map(h=>[+h.x.toFixed(2),+h.y.toFixed(2),+h.z.toFixed(2)])})),rills:rills.map(l=>l.filter((_,i)=>i%6===0||i===l.length-1).map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.z.toFixed(2)])),stones:stones.length,plants:sitePlants.length,ms:performance.now()-siteStart};
   const meadow = buildGrassCanopy(grassCover,ground,{samples:Math.min(4,renderer.capabilities.maxSamples),batchTiles:6});
   scene.add(meadow.group);
   const closeMeadow = buildCloseMeadow(grassCover,ground,{flowerMix:stampData.density.flower_colour_mix});scene.add(closeMeadow.mesh);
   // Corn lilies stand over the grass in the wet ground by the water (wet-meadow.js).
   const cornLilies=buildCornLilies(grassCover,ground);scene.add(cornLilies.mesh);
-  const ecology=buildEcology({...habitats,plantings:[...habitats.plantings,...aquatic.plantings],deep_schools:aquatic.deep_schools,rafts:aquatic.rafts},meadowData,assets,ground,closeMeadow,renderer,(x,y,z)=>navigation.sampleEnvironment(x,y,z));scene.add(ecology.group);
+  const ecology=buildEcology({...habitats,plantings:[...habitats.plantings,...aquatic.plantings,...stones,...sitePlants],deep_schools:aquatic.deep_schools,rafts:aquatic.rafts},meadowData,assets,ground,closeMeadow,renderer,(x,y,z)=>navigation.sampleEnvironment(x,y,z));scene.add(ecology.group);
   ecology.group.getObjectByName('water_rings').visible=false;  // the live ripples draw the rings now
   // A footbridge's length is its asset's extent along its own +Z (shared/geometry/footbridge/build.py).
   const spans=placement.instances.filter(i=>i.kind==='footbridge').map(i=>{
@@ -398,7 +492,8 @@ export async function main() {
   scene.add(rideRig);
   const rideHeight=createRideHeight((x,y)=>ground.height(x,y)??0,trail,(x,y)=>walkHeight.iceAt(x,y));
   const stairData=await fetchData('shared/geometry/arboreal/village_stairs.json');checkVersion(stairData,1,'village stairs');
-  const hitTest=buildWorldCollision(placement,assets,treePlan,branchData,stairData,freerideConfig);
+  // Site boulders are solid and walkable: stood on, run up and mantled (wall.js ledge grab).
+  const hitTest=buildWorldCollision({...placement,instances:[...placement.instances,...stones.filter(r=>!r.scree&&!r.hold&&(r.deadfall||r.scale[0]>=(r.talus?.9:.6))).map((b,k)=>({...b,id:`${b.deadfall?'log':'boulder'}_${k}`,kind:b.deadfall?'log':'boulder'}))]},assets,treePlan,branchData,stairData,freerideConfig);
   const character=createCharacter(assets[characterConfig.asset],characterConfig);scene.add(character.object);
   const firstPerson=createFirstPersonFlight(characterConfig,{compile:root=>{const target=renderer.getRenderTarget();try{renderer.setRenderTarget(cloudPass.opaque);return renderer.compileAsync(root,camera,scene);}finally{renderer.setRenderTarget(target);}}}),leftGrip=new T.Vector3(),rightGrip=new T.Vector3();scene.add(firstPerson.group);
   // The gondola's stations are floors to walk on: their decks and the ramps up to them.
@@ -467,7 +562,7 @@ export async function main() {
   let tagPartner=()=>null;
   // The neighbours (neighbours.js), set once the rest of play is up: what E does beside a cat or a parcel.
   let neighbours=null,talkScene=null,toyEffects=null,folkUp=null;
-  const navigation=createNavigation(camera,canvas,controls,ground,playerFlight,worldmap,rig,hitTest,{config:rideConfig,surfaceAt:rideSurfaceAt,snowAt,height:rideHeight,rig:rideRig,meshes:rideMeshes},character,characterConfig,{tagPartner:()=>tagPartner(),wagon:wagonRules,solids:s=>playerSolids(s),onRideCrash:e=>neighbours?.courier.spill(e.at,e.v),claimInteract:()=>neighbours?.press()??false,freeride:{config:freerideConfig,rig:freerideRig,world:{height:rideHeight,traction:freeTraction,grind,hitTest,balance:balanceConfig,flight:flightConfig}},cameraPolicy,combatStun:()=>salvage?.state.stun>0,interact:player=>salvage?.interact(player),forestSpacingM:cameraSpacing.meanNearestM,walkHeight,floorHeight:walkHeight.floorHeight,characterHeight,balance:{config:balanceConfig,surfaceAt:balanceSurface},skate:skateRules.skate,skateRig:createSkates(character),firstPersonEye:()=>firstPerson.eye,firstPersonCollar:()=>firstPerson.collarBounds,firstPersonBody:body=>firstPerson.update({...body,grips:[flightRig.getGripWorld(1,leftGrip),flightRig.getGripWorld(-1,rightGrip)],air:navigation.sampleEnvironment(body.state.x,body.state.y,body.state.z)}),onFlightChange:syncFlightUI,flightPresentation:(pose,view,dt,effects)=>{const sample=paraSignals.update(pose,navigation.sampleEnvironment(pose.x,pose.y,pose.z),dt,effects,view);paraStreaks.update(sample,camera,view,effects);return sample;},haptics:()=>document.getElementById('haptics').checked});
+  const navigation=createNavigation(camera,canvas,controls,ground,playerFlight,worldmap,rig,hitTest,{config:rideConfig,surfaceAt:rideSurfaceAt,snowAt,height:rideHeight,rig:rideRig,meshes:rideMeshes},character,characterConfig,{tagPartner:()=>tagPartner(),holds:findHolds,tops:rockTops(stones.filter(r=>!r.scree&&!r.hold&&(r.deadfall?false:r.scale[0]>=1.1)),hitTest,groundAt),wagon:wagonRules,solids:s=>playerSolids(s),onRideCrash:e=>neighbours?.courier.spill(e.at,e.v),claimInteract:()=>neighbours?.press()??false,freeride:{config:freerideConfig,rig:freerideRig,world:{height:rideHeight,traction:freeTraction,grind,hitTest,balance:balanceConfig,flight:flightConfig}},cameraPolicy,combatStun:()=>salvage?.state.stun>0,interact:player=>salvage?.interact(player),forestSpacingM:cameraSpacing.meanNearestM,walkHeight,floorHeight:walkHeight.floorHeight,characterHeight,balance:{config:balanceConfig,surfaceAt:balanceSurface},skate:skateRules.skate,skateRig:createSkates(character),firstPersonEye:()=>firstPerson.eye,firstPersonCollar:()=>firstPerson.collarBounds,firstPersonBody:body=>firstPerson.update({...body,grips:[flightRig.getGripWorld(1,leftGrip),flightRig.getGripWorld(-1,rightGrip)],air:navigation.sampleEnvironment(body.state.x,body.state.y,body.state.z)}),onFlightChange:syncFlightUI,flightPresentation:(pose,view,dt,effects)=>{const sample=paraSignals.update(pose,navigation.sampleEnvironment(pose.x,pose.y,pose.z),dt,effects,view);paraStreaks.update(sample,camera,view,effects);return sample;},haptics:()=>document.getElementById('haptics').checked});
   const yardPlayer=()=>{
     const s=navigation.state;
     return navigation.mode==='walk'&&(!s?.mode||s.mode==='ground')?s:null;
@@ -566,12 +661,12 @@ export async function main() {
     })});
   };
   // Everything touching the water this frame (water-contact.js): the cat's paws, every wing, the animals.
-  const waterContacts=createWaterContacts(walkHeight.waterAt),pawContacts=pawSource(character.object);
+  const waterContacts=createWaterContacts((x,y)=>walkHeight.waterAt(x,y)??rillAt(x,y)),pawContacts=pawSource(character.object);
   const wingContacts=[...Object.entries(flightRig.wings).map(([name,w])=>meshSource(w.mesh,'wing.'+name)),
     ...freerideRig.wing.children.filter(c=>c.isMesh).map(m=>meshSource(m,'wing.speed',{radius:.1}))];
   // The contacts' live ripples and trails (water-ripples.js); they replace the ecology's drawn rings.
   const waterRipples=createWaterRipples(renderer);
-  const soundscape=createSoundscape(habitats,treeSpots(placement.instances),chargeBytes,organoidVoice,{worldmap,rafts:aquatic.rafts,riverSurface,contacts:waterContacts}),cameraShake=new T.Vector3();
+  const soundscape=createSoundscape(habitats,treeSpots(placement.instances),chargeBytes,organoidVoice,{worldmap,rafts:aquatic.rafts,rills,riverSurface,contacts:waterContacts}),cameraShake=new T.Vector3();
   // Tumble Hill: its props answer a katana blow (on the blade's swish) and a body running,
   // tumbling or rolling into them (shared/play/reactions.json).
   const play=createPlayProps({hill:tumbleHill,table:reactionTable,height:characterHeight,scene,cue:name=>soundscape.cue(name)});
@@ -994,7 +1089,7 @@ export async function main() {
   const iceSheet=buildIce(lakeMesh);if(iceSheet)water.add(iceSheet);
   const lakeWater=[lakeMesh,water.getObjectByName('lake_near')].filter(Boolean).map(m=>m.material);
   const frozenFalls=falls?buildFrozenFalls(falls):null;
-  const winter=createWinter({style,hidden:[meadow.group,closeMeadow.mesh,cornLilies.mesh,...summerLife],initial:loadWinter(location.search).on,log:runLog,onChange:(on,source)=>{
+  const winter=createWinter({style,hidden:[meadow.group,closeMeadow.mesh,cornLilies.mesh,mountainPlants.group,...summerLife],initial:loadWinter(location.search).on,log:runLog,onChange:(on,source)=>{
     ice.on=on;if(iceSheet)iceSheet.visible=on;festival.setVisible(on);frozenFalls?.set(on);soundscape.setFrozen(on);for(const m of lakeWater)m.visible=!on;
     // A full rebake: the relit tree impostors keep their baked albedo across light changes otherwise.
     if(source!=='load'){setLight(lightName);forest.rebuildImpostors();}
@@ -1299,7 +1394,7 @@ export async function main() {
   // Read-only inspection hook used for repeatable visual/performance checks.
   const visibilityToggle=document.getElementById('visibility-spotlight'),adaptiveToggle=document.getElementById('adaptive');
   const playerVisibility=createPlayerVisibility(camera,renderer,[placements.group,forest.group,geology?.group,riverGranite.group,gorgeGranite.group,gondola.group].filter(Boolean),[placements.group,gondola.group]);
-  window.tumbler = { neighbours, talkScene, folkLayer:folk, winter, festival, fogSim, ropeLights, hitTest, sunSeen, lightPresets, underwater, waterContacts, waterRipples, mirror:{get enabled(){return reflectionSelect.value!=='off';},set enabled(on){reflectionSelect.value=on?'layered':'off';},
+  window.tumbler = { rockBake, neighbours, talkScene, folkLayer:folk, winter, festival, fogSim, ropeLights, hitTest, sunSeen, lightPresets, underwater, waterContacts, waterRipples, mirror:{get enabled(){return reflectionSelect.value!=='off';},set enabled(on){reflectionSelect.value=on?'layered':'off';},
     get mode(){return reflectionSelect.value;},set mode(v){if(['off','mirror','layered'].includes(v))reflectionSelect.value=v;},layered,movers,probes:probeData,keep:mirrorKeep,get stats(){return reflectionSelect.value==='layered'?layered?.stats:mirror?.stats;},get target(){return mirror?.target;},get scale(){return mirror?.scale;},set scale(v){if(mirror)mirror.scale=v;},get reach(){return mirror?.reach;},set reach(v){if(mirror)mirror.reach=v;}},falls,organoid,tutor,parakiteTour,playerUI,setUiMode,arriveAt,places,startParakite,startParamotor,passTime,mountainMapStats,play,toTumbleHill,setTumbleMode, folk:folk.api,gondola,airCues,riverGranite,gorgeGranite,walkHeight,meadowAir,meadowWind,generators,startup,begin:beginGame,flightRig, distantTreeShadows, scene, camera, renderer, controls, navigation, character, firstPerson, paraSignals, paraPass, paraStreaks, soundscape, salvage, ride: { config: rideConfig, snowAt, surfaceAt, height: rideHeight, hitTest, worldmap, setActivity }, freeride: { config: freerideConfig, rig: freerideRig, grind, traction: freeTraction }, forest, treeShadows, cloudPass, actorShadows, ground, terrain, geology, speedflying, transition, forestFloor, forestSoil, ecology, closeMeadow, cornLilies, meadow, metrics, views, setView, setLight, provenance: {files:verifiedFiles}, stats: { terrain:terrain.stats,forest: forest.stats, meadow: meadow.stats, placements: placements.stats } };
   async function prepareFirstView(){
     presenting=false;startup.ready=false;startup.rendered=false;startup.playing=false;
@@ -1315,7 +1410,7 @@ export async function main() {
     // camera move interpolating between two scenes.
     const warmOptions={
       prepare(){
-        terrain.update(camera,canvas.height);water.userData.update?.(camera);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);updateShadow();
+        terrain.update(camera,canvas.height);water.userData.update?.(camera);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);mountainPlants.update(camera);updateShadow();
         meadowViewFocus(camera,ground,meadowFocus,player());updateMeadows(meadowFocus);
         airCues.update(camera,0);ecology.update(camera,elapsed);sky.position.copy(camera.position);
         const wind=navigation.sampleEnvironment(camera.position.x,-camera.position.z,camera.position.y);
@@ -1531,7 +1626,7 @@ export async function main() {
     playerVisibility.update(character.object.position.clone().add(new T.Vector3(0,1.1*characterConfig.scale,0)),spotlight&&!organoid.active&&navigation.mode!=='orbit'&&navigation.mode!=='fly'&&navigation.view==='chase',characterConfig.scale,treePlay,tagSight);
     underwater.update(Math.min(delta,50)/1000,{...lightPresets[lightName],name:lightName},canvas.height);soundscape.setUnderwater(underwater.depth);airCues.update(camera,Math.min(delta,50)/1000);meadowAir.update(Math.min(delta,50)/1000);
     generators.update(Math.min(delta,50)/1000);
-    terrain.update(camera,canvas.height);water.userData.update?.(camera);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);updateShadow(false,true);meadowViewFocus(camera,ground,meadowFocus,player());pressMeadow(player(),Math.min(delta,50)/1000);updateMeadows(meadowFocus);visitors.update(Math.min(delta,50)/1000);stepLeave(Math.min(delta,50)/1000);play.update(Math.min(delta,50)/1000,camera,[...(onFoot?[onFoot]:[]),...folk.api.world.cats.filter(c=>c.body.mode==='walk').map(c=>({...c.body.state,radius:.25}))]);waterContacts.begin(Math.min(delta,50)/1000);ecology.update(camera,elapsed,waterContacts);festival.update(Math.min(delta,50)/1000,camera,canvas.height);
+    terrain.update(camera,canvas.height);water.userData.update?.(camera);riverGranite.update(camera,canvas.height);gorgeGranite.update(camera,canvas.height);forest.update(camera,shadowCentre);forestFloor.update(camera);mountainPlants.update(camera);updateShadow(false,true);meadowViewFocus(camera,ground,meadowFocus,player());pressMeadow(player(),Math.min(delta,50)/1000);updateMeadows(meadowFocus);visitors.update(Math.min(delta,50)/1000);stepLeave(Math.min(delta,50)/1000);play.update(Math.min(delta,50)/1000,camera,[...(onFoot?[onFoot]:[]),...folk.api.world.cats.filter(c=>c.body.mode==='walk').map(c=>({...c.body.state,radius:.25}))]);waterContacts.begin(Math.min(delta,50)/1000);ecology.update(camera,elapsed,waterContacts);festival.update(Math.min(delta,50)/1000,camera,canvas.height);
     if(navigation.mode!=='orbit'&&navigation.mode!=='fly'&&character.object.visible)pawContacts.report(waterContacts,characterConfig.scale);
     for(const wing of wingContacts)wing.report(waterContacts);
     waterContacts.end();waterRipples.update(Math.min(delta,50)/1000,camera,waterContacts.contacts);soundscape.update(camera,navigation,(kind,maxM,limit)=>ecology.nearby(kind,camera,maxM,limit),paraSignals.sample);updateFoley(Math.min(delta,50)/1000);
@@ -1632,7 +1727,7 @@ export async function main() {
     try { contextLost=false;cloudPass.lighting.update(true);cloudPass.shadows.update(true);forest.rebuildImpostors();distantTreeShadows.update(style.sun.value,true);ecology.rebuildImpostors();updateShadow(true);await prepareFirstView(); }
     catch(error){stopped=true;loading.fail(error);console.error(error);}
   });
-  window.addEventListener('pagehide', e => { if (!e.persisted) { stopped = true; cancelAnimationFrame(frame); riverGranite.dispose();gorgeGranite.dispose();geology?.dispose();terrain.dispose();distantTreeShadows.dispose();forest.dispose();treeShadows.dispose();ecology.dispose();airCues.dispose();forestLitterTexture.dispose();litterBitmap.close();forestFloor.dispose();forestSoil.dispose();meadowAir.dispose();meadowWind.dispose();meadow.dispose();cornLilies.dispose();tutor.dispose();parakiteTour.dispose();talkScene?.dispose();organoid.dispose();soundscape.dispose();navigation.dispose();firstPerson.dispose();flightRig.dispose();character.dispose();folk.dispose();gondola.dispose();actorShadows.dispose();cloudPass.dispose();mirror?.dispose();layered?.dispose();paraPass.dispose();controls.dispose(); renderer.dispose(); } });
+  window.addEventListener('pagehide', e => { if (!e.persisted) { stopped = true; cancelAnimationFrame(frame); riverGranite.dispose();gorgeGranite.dispose();geology?.dispose();terrain.dispose();distantTreeShadows.dispose();forest.dispose();treeShadows.dispose();ecology.dispose();airCues.dispose();forestLitterTexture.dispose();litterBitmap.close();forestFloor.dispose();mountainPlants.dispose();rillWater.dispose();forestSoil.dispose();meadowAir.dispose();meadowWind.dispose();meadow.dispose();cornLilies.dispose();tutor.dispose();parakiteTour.dispose();talkScene?.dispose();organoid.dispose();soundscape.dispose();navigation.dispose();firstPerson.dispose();flightRig.dispose();character.dispose();folk.dispose();gondola.dispose();actorShadows.dispose();cloudPass.dispose();mirror?.dispose();layered?.dispose();paraPass.dispose();controls.dispose(); renderer.dispose(); } });
   await prepareFirstView();
   if(requestedOrganoid){
     toTumbleHill();
