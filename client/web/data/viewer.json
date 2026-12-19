@@ -515,7 +515,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "74c1fc40411bef3465b7e8659a58d7d031c8e3235cc5965e4933e61543ec9921"
+      "sha256": "ed056ff0f95773d547e41d2504a1e6fe5a2908f62dbcdfdc6379b027dd47f5e3"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -1179,7 +1179,7 @@
     },
     {
       "path": "shared/npc/witness.js",
-      "sha256": "249241f9e8feac2a0d32706b9687c560cec43e3196645804595232450b3852ad"
+      "sha256": "75d925ef1872417a644fdfc9bb0f53225dda045d701edf0fdf36dd999b15ee7f"
     },
     {
       "path": "shared/npc/witness.json",
@@ -1235,7 +1235,7 @@
     },
     {
       "path": "shared/story/courier.js",
-      "sha256": "025f29ab384c175a6a0b0714048fced8a53e1688fba536a8729ed784eaec5594"
+      "sha256": "ad0458f4edeafd44647ecc25d976a12cf2960a14d72723317bf4d86ad0fde499"
     },
     {
       "path": "shared/story/director.js",
@@ -1368,7 +1368,7 @@
     "shared/geometry/waterside/sedge.glb": "shared/geometry/waterside/sedge.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "cb682f83",
+  "commit": "e90fee1a",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

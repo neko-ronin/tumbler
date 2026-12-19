@@ -1,3 +1,9 @@
+# First greetings — web v0.19.0, 2026-12-19
+
+Hollis no longer says "Back again" to a player he has just met. A passing remark is not a meeting, for any of the cats; only lines
+said to the player count (`speak` in `shared/story/courier.js`). When Hollis calls out to someone walking up, that is his greeting,
+and **E / X** goes straight on to what he has to ask. Checks: `node --test shared/tests/courier.test.mjs shared/tests/witness.test.mjs`.
+
 # Meet the neighbours — web v0.18.0, 2026-12-18
 
 **The courier intro.** Hollis has three parcels, for Tobu on the river bank, Juno at the blimps and Ume at her herbs. Any
