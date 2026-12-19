@@ -19,7 +19,8 @@ const fs=require('fs'),path=require('path');
 const {chromium}=require('playwright');
 const route=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const out=path.resolve(process.argv[3]||'output/puppet');fs.mkdirSync(out,{recursive:true});
-const url=(process.env.TUMBLER_REVIEW_URL||'http://127.0.0.1:8046')+'/client/web/scene.html';
+// PUPPET_QUERY (e.g. ?winter=1) loads the game in a given state, as a player would have it saved.
+const url=(process.env.TUMBLER_REVIEW_URL||'http://127.0.0.1:8046')+'/client/web/scene.html'+(process.env.PUPPET_QUERY||'');
 const ORDER=['steady','stumble','trip','tumble','slide','recover','roll'];
 
 (async()=>{

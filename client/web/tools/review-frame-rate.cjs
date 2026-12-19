@@ -6,6 +6,8 @@
  *  - spawn: the first load as a player gets it, 12 s after ready, nothing touched;
  *  - the rest: the free camera held at a pose (ground height + metres), golden light, adaptive resolution off.
  * Run each build back to back in the same quiet period; one run on a busy machine says nothing.
+ * REVIEW_QUERY is appended to the page URL (e.g. ?winter=1) so a state loads as a player gets it.
+ * REVIEW_POSES (comma list) times only those poses after spawn.
  * REVIEW_EVAL runs a page expression before timing, for paired runs of one build with a layer switched off.
  */
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
@@ -16,6 +18,10 @@ const poses={
  meadowLow:{eye:[0,800,2],look:[0,1800,60]},
  edgeEast:{eye:[1800,0,2],look:[4000,0,40]},
  landing40:{eye:[600,-250,40],look:[0,1500,100]},
+ // Winter's own heavy views (S2 D3): down the festival's whole street, and the lake's ice looking back at it.
+ festival:{eye:[-632.5,-289.6,2],look:[-660,-273,2.6]},
+ // The lake's floor is metres down, so this one measures from the surface (z 30), not the ground.
+ ice:{from:30,eye:[-640,-130,2.5],look:[-668,-268,2]},
  valley500:{eye:[0,-1500,500],look:[0,2000,0]},
 };
 (async()=>{
@@ -26,7 +32,7 @@ const poses={
   const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.addInitScript(()=>Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[]}));
-  await page.goto(report.url+'/client/web/scene.html');
+  report.query=process.env.REVIEW_QUERY||'';await page.goto(report.url+'/client/web/scene.html'+report.query);
   await page.waitForFunction(()=>window.tumbler&&document.body.classList.contains('ready'),null,{timeout:240000});
   await page.evaluate(()=>{
    const adaptive=document.getElementById('adaptive');if(adaptive)adaptive.checked=false;
@@ -34,18 +40,20 @@ const poses={
     const t=tumbler,gaps=[];let last=performance.now();const end=last+ms;
     await new Promise(done=>{const tick=now=>{gaps.push(now-last);last=now;now<end?requestAnimationFrame(tick):done();};requestAnimationFrame(tick);});
     gaps.sort((a,b)=>a-b);const info=t.renderer.info.render,f=t.forest?.stats??{};
-    return {frames:gaps.length,median:+gaps[gaps.length>>1].toFixed(2),p95:+gaps[Math.floor(gaps.length*.95)].toFixed(2),calls:info.calls,triangles:info.triangles,
+    return {frames:gaps.length,median:+gaps[gaps.length>>1].toFixed(2),p95:+gaps[Math.floor(gaps.length*.95)].toFixed(2),mean:+(ms/gaps.length).toFixed(2),pixels:[t.renderer.domElement.width,t.renderer.domElement.height],calls:info.calls,triangles:info.triangles,
       trees:f.trees,near:f.near,mid:f.mid,far:f.far,ridgeHidden:f.adopted?.ridgeHidden??null,shadowProxies:f.shadowProxies};
    };
   });
   // REVIEW_EVAL: a switch run in the page before timing (e.g. hide one layer for a paired run).
   if(process.env.REVIEW_EVAL){report.eval=process.env.REVIEW_EVAL;report.evalResult=await page.evaluate(src=>(0,eval)(src),process.env.REVIEW_EVAL);}
   await page.waitForTimeout(12000);
-  report.poses.spawn=await page.evaluate(ms=>pace(ms),seconds*1000);
+  report.poses.spawn=await page.evaluate(ms=>pace(ms),seconds*1000);await page.screenshot({path:`${out}/${label}-spawn.png`});
   await page.evaluate(()=>{const t=tumbler;t.navigation.select('orbit');t.navigation.update=()=>{};t.controls.enabled=false;t.setLight?.('golden');});
+  const only=process.env.REVIEW_POSES?.split(',');
   for(const [name,p]of Object.entries(poses)){
+   if(only&&!only.includes(name))continue;
    await page.evaluate(p=>{
-    const t=tumbler,g=(e,n)=>t.ground.height(e,n)??0;
+    const t=tumbler,g=(e,n)=>p.from??t.ground.height(e,n)??0;
     t.camera.position.set(p.eye[0],g(p.eye[0],p.eye[1])+p.eye[2],-p.eye[1]);
     t.controls.target.set(p.look[0],g(p.look[0],p.look[1])+p.look[2],-p.look[1]);
     t.camera.lookAt(t.controls.target);t.camera.updateMatrixWorld();

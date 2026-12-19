@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createWater,mediumAt} from '../../../shared/activities/water.js';
+import {createWater,mediumAt,RIVER_BANK_M} from '../../../shared/activities/water.js';
 import {createWalkHeight} from '../../../shared/activities/walk.js';
 import {createRiverGranite} from '../../../shared/activities/river-surface.js';
 import {HeightGrid,GroundSampler} from '../src3d/heights.js';
@@ -45,12 +45,23 @@ function legacyWaterAt(worldmap,floorHeight){
 /** The map with its bodies in the shapes the old walker knew: no lake outline, no falling river. */
 const legacyShaped=map=>({...map,water:{...map.water,bodies:map.water.bodies.map(({outline_xy_m,polyline_xyz_m,half_widths_m,...b})=>b)}});
 
+/** Is a point past the named falling river's half width, and no more than RIVER_BANK_M past it? */
+function inStrip(map,id,x,y){
+ const r=map.mountains.enclosure.river_reaches.find(r=>r.id===id);if(!r)return false;let d=Infinity,half=0;
+ for(let i=1;i<r.polyline_xyz_m.length;i++){
+  const [a,b]=[r.polyline_xyz_m[i-1],r.polyline_xyz_m[i]],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy))),e=Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t);
+  if(e<d){d=e;half=r.half_widths_m?r.half_widths_m[i-1]+(r.half_widths_m[i]-r.half_widths_m[i-1])*t:r.half_width_m;}
+ }
+ return d>half&&d<=half+RIVER_BANK_M;
+}
+
 /** Compare createWater with the old walker on the legacy-shaped map; returns how many were wet, by body. */
 function parity(floorHeight,points){
  const map=legacyShaped(worldmap),was=legacyWaterAt(map,floorHeight),water=createWater(map,floorHeight),wet={};
  for(const [x,y] of points){
   const old=was(x,y),now=water.waterAt(x,y);
-  if(!old){assert.equal(now,null,`(${x},${y}) was dry`);continue;}
+  // Where the old walker was dry, only the strip past a falling river's half width may be wet now (RIVER_BANK_M).
+  if(!old){if(now)assert.ok(inStrip(map,now.body,x,y),`(${x},${y}) was dry`);continue;}
   assert.ok(now,`(${x},${y}) was wet`);
   assert.deepEqual({surface_z:now.surface_z,depth:now.depth,flow:now.flow},old,`(${x},${y})`);
   assert.equal(now.bed_z,floorHeight(x,y));
@@ -119,8 +130,8 @@ test('a river with a falling polyline interpolates its surface and width, and fl
  const water=createWater({water:{bodies:[river]}},()=>9);
  assert.deepEqual(water.waterAt(50,3),{surface_z:11,bed_z:9,depth:2,flow:[-1,-0],speed_mps:.6,body:'beck'});  // -0: the uphill listing negates a zero component
  assert.deepEqual(water.waterAt(100,50).flow,[-0,-1]);assert.equal(water.waterAt(100,50).surface_z,14);
- assert.ok(water.waterAt(25,4.9),'half width is 5 a quarter of the way along');assert.equal(water.waterAt(25,5.1),null);
- assert.equal(water.waterAt(50,20),null);assert.equal(water.waterAt(-10,0),null);
+ assert.ok(water.waterAt(25,4.9),'half width is 5 a quarter of the way along');assert.equal(water.waterAt(25,5+RIVER_BANK_M+.1),null);
+ assert.equal(water.waterAt(50,-40),null);assert.equal(water.waterAt(-10,0),null);
  assert.equal(createWater({water:{bodies:[{...river,current_mps:1.5}]}},()=>9).waterAt(50,0).speed_mps,1.5);
  assert.equal(createWater({water:{bodies:[river]}},()=>11.5).waterAt(50,0),null,'ground above the surface is dry');
 });
@@ -135,4 +146,26 @@ test('mediumAt says air, surface or under, with submersion across the 0.35 m ban
  assert.equal(top.medium,'surface');assert.equal(low.medium,'surface');assert.ok(top.submersion<.5&&low.submersion>.5);
  assert.deepEqual(mediumAt(w,9.6),{medium:'under',submersion:1});
  assert.deepEqual(mediumAt(w,2),{medium:'under',submersion:1});
+});
+
+test('past the declared width a river stays wet to its first bank, or to where its drawn sheet ends',()=>{
+ const map={water:{bodies:[{id:'r',kind:'river',polyline_xyz_m:[[0,0,10],[200,0,10]],half_widths_m:[20,20]}]}};
+ const at=floor=>createWater(map,floor).waterAt;
+ const shelf=at((x,y)=>Math.abs(y)<34?7:12);
+ for(const y of [19,21,33,-33]){const w=shelf(100,y);assert.ok(w,`${y} m out`);assert.deepEqual([w.surface_z,w.depth,w.body],[10,3,'r']);assert.deepEqual(w.flow,[1,0]);}
+ assert.equal(shelf(100,35),null,'the bank');
+ const low=at(()=>7);assert.ok(low(100,20+RIVER_BANK_M-.5));assert.equal(low(100,20+RIVER_BANK_M+.5),null,'the sheet ends');
+ const dyke=at((x,y)=>Math.abs(y)>24&&Math.abs(y)<30?11:7);assert.ok(dyke(100,22));assert.equal(dyke(100,35),null,'low ground behind a bank is dry');
+});
+
+test('on the real map no bank is drawn under water and walked on as dry ground',()=>{
+ const height=createWalkHeight(worldmap,(x,y)=>ground.height(x,y)),river=worldmap.water.bodies.find(b=>b.kind==='river'),line=river.polyline_xyz_m,bad=[];
+ for(let i=1;i+1<line.length;i+=2){
+  const [a,p,b]=[line[i-1],line[i],line[i+1]],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=[-(b[1]-a[1])/l,(b[0]-a[0])/l];
+  for(const side of [1,-1])for(let d=river.half_widths_m[i]+.5;d<river.half_widths_m[i]+RIVER_BANK_M-2;d++){
+   const x=p[0]+n[0]*d*side,y=p[1]+n[1]*d*side;if(height.floorHeight(x,y)>=p[2])break;
+   if(!height.waterAt(x,y)&&p[2]-height.floorHeight(x,y)>.3)bad.push([x,y]);
+  }
+ }
+ assert.equal(bad.length,0,`${bad.length} points, the first at ${bad[0]?.map(v=>v.toFixed(0))}`);
 });

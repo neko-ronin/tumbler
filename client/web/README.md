@@ -1,3 +1,26 @@
+# Meet the neighbours — web v0.18.0, 2026-12-18
+
+**The courier intro.** Hollis has three parcels, for Tobu on the river bank, Juno at the blimps and Ume at her herbs. Any
+order, any time, or never: nothing times out and no parcel can be lost. Skip Juno's lesson and Pip leads the way to
+Hollis. **E / X** talks, takes, gives and picks up. Each neighbour gives a toy; **U / D-pad left** uses it.
+
+**Conversations** are shot as scenes (`client/web/src3d/scene-shots.js`): a two-shot, over-the-shoulder and close shots, with the
+cats moved to their marks. The lines come from `shared/npc/bibles/`; nothing is generated and nothing uses the network.
+
+**Hollis's wagon** (`shared/play/wagon.js`). It carries the parcels behind Ronin on foot. On a slope he can sit in it and ride
+down. Crash at speed and everything spills, always to somewhere he can reach.
+
+**The cats** remember what Ronin does, pass it on, keep routines, greet a friend from further off, and hide for a game of
+hide-and-seek. The story never steers them directly: it adds a wish to their own choices (`shared/npc/influence.js`).
+
+**Winter.** Once Ume has told the news, the valley turns to snow, with ice on the lake and a festival on the south shore.
+
+**Saving** is in the browser: the story, the clock, the parcels and the toys. The menu exports and imports a save, and exports a week of logs.
+
+**Rivers** are wet up to their drawn edge (`RIVER_BANK_M`). Before, a strip along most banks was walked as dry ground.
+
+**Not yet checked:** the whole intro, played start to finish on this build (`docs/design/S2-SHIP-GATE-REPORT.md`, "Deferred").
+
 # Village traversal, wall running and the tag camera — web v0.17.0, 2026-12-05
 
 **Stairs.** On a village helix the stick only climbs or descends: any push that is at least a
