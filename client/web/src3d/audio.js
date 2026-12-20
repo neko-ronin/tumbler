@@ -203,7 +203,7 @@ export function createSoundscape(habitats,trees=new Float32Array(0),chargeBytes=
   }
   /** The winter world: the falls and the lake's lapping are ice, so they make no sound. */
   function setFrozen(on){frozen=on;waterVoices?.setFrozen(on);}
-  return {setFrozen,addVoice(make){voices.push(make);if(context&&context.state!=='closed')make(context,muffle);},prepare,toggle,unlock,update,meow,toy,setWindWaterEnabled,setUnderwater,playDialogue,stopDialogue,setDialogueActive,get windWaterEnabled(){return windWaterEnabled;},cue:name=>{if(enabled&&context?.state==='running')cues?.(name);},get paraTargets(){return paraVoice?.targets;},dispose(){paraVoice?.dispose();context?.close();}};
+  return {setFrozen,addVoice(make){voices.push(make);if(context&&context.state!=='closed')make(context,muffle);},prepare,toggle,unlock,update,meow,toy,setWindWaterEnabled,setUnderwater,playDialogue,stopDialogue,setDialogueActive,get windWaterEnabled(){return windWaterEnabled;},cue:(name,step)=>{if(enabled&&context?.state==='running')cues?.(name,step);},get paraTargets(){return paraVoice?.targets;},dispose(){paraVoice?.dispose();context?.close();}};
 }
 /** One bumblebee: a soft low buzz (saw plus an octave-down triangle, low-passed) that wanders in pitch and pulses
  * lazily, with a breath of wing air, placed in space by an HRTF panner. Silent until its gain is raised. */
@@ -226,9 +226,9 @@ export function createCuePlayer(context,destination=context.destination,chargeBu
   const foley=createFoleyPlayer(context,destination),blade=createBladeResonance(context,destination);
   const hiss=context.createBuffer(1,context.sampleRate,context.sampleRate),white=hiss.getChannelData(0);
   for(let i=0;i<white.length;i++)white[i]=Math.random()*2-1;
-  const retained=new Set(['tag_it','tag_free','latch','eject','slide','lock','hum','swish','swish_heavy','spin','ring','flick','charge']);
+  const retained=new Set(['orb_reach','orb_view','orb_call','orb_end','tag_it','tag_free','latch','eject','slide','lock','hum','swish','swish_heavy','spin','ring','flick','charge']);
   let charges=0;
-  return function cue(name){
+  return function cue(name,step=0){
     if(name==='charge'&&chargeBuffer){
       // Round-03 accepted Meow Cat #2 — Joseph SARDIN, exact compact edit.
       if(charges>=4)return;charges++;
@@ -253,7 +253,16 @@ export function createCuePlayer(context,destination=context.destination,chargeBu
       const level=context.createGain();level.gain.setValueAtTime(0,t);level.gain.setValueAtTime(gain,s);level.gain.exponentialRampToValueAtTime(.0001,s+dur);
       track(tone);nodes.push(level);tone.connect(level).connect(out);tone.start(s);tone.stop(s+dur+.02);
     };
-    if(name==='latch'){burst(.03,'highpass',4200,.7,.45);}
+    // Boltzman on a guided course (boltzman-guide.js): glassy sine partials, never a game "ding".
+    if(name==='orb_reach'){
+      // Each ring in a row sounds a step up a pentatonic scale: an octave by the sixth.
+      const f=659.3*[1,9/8,5/4,3/2,5/3,2][Math.min(5,Math.max(0,step))];
+      ring(.9,f,.13);ring(1.2,f*1.5,.085,'sine',null,.07);ring(1.4,f*2,.06,'sine',null,.14);burst(.3,'bandpass',6000,8,.07,9500,.02,.1);
+    }
+    else if(name==='orb_view'){ring(2.4,659.3,.05);ring(2.6,987.8,.035,'sine',null,.18);ring(2.8,1318.5,.025,'sine',null,.36);}
+    else if(name==='orb_call'){ring(.5,880,.05,'sine',1046.5);ring(.6,1046.5,.04,'sine',1318.5,.28);}
+    else if(name==='orb_end'){[523.3,659.3,784,1046.5,1318.5].forEach((f,i)=>ring(3.2-i*.2,f,.05,'sine',null,i*.14));burst(1.2,'bandpass',5000,3,.04,11000,.3);}
+    else if(name==='latch'){burst(.03,'highpass',4200,.7,.45);}
     else if(name==='eject'){
       // Preserve the human-approved spring: the same rising triangle and 31 Hz
       // twang. Keep its rounded attack and tightened air, without a bell accent.

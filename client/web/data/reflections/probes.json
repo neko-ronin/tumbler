@@ -65,9 +65,9 @@
   "client/web/data/farfield.f32": "4e6c4e1ce4d7c48c358b5a76a9d07036e7dbc8bf63825e718791080eef77fc28",
   "shared/world/out/horizon_range.json": "eba597af28594b8d94193182565adaa52d288e9c38d618acc090f5d7cae9f99a",
   "shared/world/out/horizon_map.png": "eb799a0e9b49bf63ce11974af7bdbcdb9a952aadd3ccd488a2873a0222237ae0",
-  "shared/world/out/river_granite.json": "020752fe595df1af0a5d28064d7f29d1c437c81e8a168a43a4012c6a98592870",
-  "shared/world/out/landscape_transition.json": "eeda775e453bd0af94857694f555323d60a50d750efbd98955e695375b8bc18c",
-  "shared/geometry/granite/geology.json": "64e7f411f60b50a20344be3df281b7f99a02b6b4318d16377a097a65c425c8da",
+  "shared/world/out/river_granite.json": "0081f4e16e6aac1dcc9e9b5cbc53999a5a16486e490846571a1eddf2e60fda0f",
+  "shared/world/out/landscape_transition.json": "b76defb65bba9449cbebe770b49eb2e0aa88556a0dd081980a5ec6d69b2590a7",
+  "shared/geometry/granite/geology.json": "1772451cdab90738f357a540047fd66d641de80661d6390a342ffa8b2c29eb42",
   "shared/geometry/tree-design/adopted-redwoods.json": "0a0ba1ce0760e713fc4c8c3384e3541d5df760d707c8cebc04ae40368b0334aa"
  },
  "bake_seconds": 312

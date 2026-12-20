@@ -21,8 +21,10 @@ const landingTime=(s,j)=>j.landing_s*Math.min(2.8,Math.max(1,1+((s.landingSpeed?
 export function createWalkHeight(worldmap,height,ice=null){
   const trailAt=createTrailSampler({...worldmap,tracks:worldmap.tracks??[]});
   // The published 8 m grid cannot hold every narrow tread. The declared
-  // profile remains a physical surface for any activity, including landing.
-  const ground=(x,y)=>{const z=height(x,y);if(!Number.isFinite(z))return null;const t=trailAt(x,y);return t?.beyond===0?Math.max(z,t.z):z;};
+  // profile remains a physical surface for any activity, including landing. Beside the tread its bank slopes back
+  // to the ground over the shoulder, as it does for riders: an edge that dropped straight off was a fall or a wall.
+  const ground=(x,y)=>{const z=height(x,y);if(!Number.isFinite(z))return null;const t=trailAt(x,y);if(!t||z>=t.z)return z;
+    const k=Math.max(0,Math.min(1,(t.d-t.bench)/(t.shoulder||1)));return t.z+(z-t.z)*k*k*(3-2*k);};
   /** The water at a point, or null: its surface, the depth over the floor, and
    * the river's flow direction (unit, along its polyline; lakes are still). */
   const water=createWater(worldmap,ground);

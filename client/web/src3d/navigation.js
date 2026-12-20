@@ -3,7 +3,7 @@ import * as T from '../vendor/three.module.min.js';
 import {stepParakiteFollowFlight} from '../../../shared/activities/parakite-follow.js';
 import {launchFlight,launchTreeFlight,stepFlight,sampleAir,sampleHorizontalWind,flightFrame,pilotFrame,startFlightChallenge} from '../../../shared/activities/flight.js';
 import {rideStart,startRide,stepRide} from '../../../shared/activities/ride.js';
-import {startFreeride,stepFreeride} from '../../../shared/activities/freeride.js';
+import {startFreeride,stepFreeride,strikeRider} from '../../../shared/activities/freeride.js';
 import {createBalance} from '../../../shared/activities/balance.js';
 import {tipped,stillFor,splashed} from '../../../shared/play/wagon.js';
 import {pushClear} from '../../../shared/play/contact.js';
@@ -40,7 +40,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
   let flightLesson=null;
   // Freeride (options.freeride): B brings the unicycle in and out, P the speed wing. The wing can
   // be out on foot too; walking carries it until he falls with it, then the wing flies him.
-  const fr=options.freeride??null;let walkWing=false,queuedUnicycle=false,queuedWing=false,freeEvent=null;
+  const fr=options.freeride??null;let pinned=false,walkWing=false,queuedUnicycle=false,queuedWing=false,freeEvent=null;
   const hipsBone=character.model?.getObjectByName('hips');
   const parakiteOnly=l=>l===config.parakite_practice_launch||!!config.parakite_launches?.includes(l);
   // The air as it is now: the world's own wind record, plus which phase of the
@@ -102,7 +102,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
   const cockpitForward=new T.Quaternion(0,1,0,0),headAttitude=new T.Quaternion();
   let pilotMotion=options.pilotMotion??'steady';
   let treeFraming=0,framedDistance=null,framedLift=0,framedLower=null;
-  let crashRest=0,presentedDown=null,presentedGrounded=null,landingClipLeft=0,carried=null,tuckHeld=false,padDiveHeld=false,tape=null;
+  let leftFirstPerson=false,crashRest=0,presentedDown=null,presentedGrounded=null,landingClipLeft=0,carried=null,tuckHeld=false,padDiveHeld=false,tape=null;
   function frameMatrix(frame,out){
     flightLeft.set(frame.left[0],frame.left[2],-frame.left[1]);
     flightUp.set(frame.up[0],frame.up[2],-frame.up[1]);
@@ -215,7 +215,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     }
     siteIndex=Number(site)||0;
     if(!config.launches[siteIndex]||next!=='parakite'&&parakiteOnly(config.launches[siteIndex]))siteIndex=0;
-    state=startFlightChallenge(launchFlight(config,next,config.launches[siteIndex],height,weather),challengeId,config);yaw=0;pitch=view==='first'?-.2:-.34;
+    leftFirstPerson=false;state=startFlightChallenge(launchFlight(config,next,config.launches[siteIndex],height,weather),challengeId,config);yaw=0;pitch=view==='first'?-.2:-.34;
     options.onFlightChange?.(next,siteIndex,weather);
     updateFlightPresentation(0);
   }
@@ -264,6 +264,15 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     if(foot){yaw=state.heading-Math.PI/2;pitch=-.24;character.object.rotation.set(0,state.heading+Math.PI/2,0);camera.fov=62;camera.updateProjectionMatrix();updateWalk(0,0,0);}
     else{yaw=0;pitch=-.34;updateFlightPresentation(0);}
     options.onFlightChange?.(mode,foot?siteIndex:'here',weather);return true;
+  }
+  /** Put a flying pilot back in the air at (x, y, z) facing `heading`, at trim speed and in the view they had. */
+  function resumeFlight({x,y,z,heading}){
+    if(!config.modes[mode])return false;
+    // Going down has already cut to the chase view; give back the one he was flying in.
+    if(leftFirstPerson&&(state?.collapsed||state?.impact||state?.grounded))view='first';leftFirstPerson=false;
+    clear();message='';parkedWing=null;snap=true;yaw=0;pitch=view==='first'?-.2:-.34;
+    state=startFlightChallenge(launchFlight(config,mode,{xy_m:[x,y],heading_deg:heading*180/Math.PI,clearance_m:z-height(x,y)},height,weather),challengeId,config);
+    presentedGrounded=false;updateFlightPresentation(0);return true;
   }
   const CRASH_REST_S=1.5;
   function detachAfterCrash(){
@@ -339,7 +348,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
       actionHeld=primary&&(primaryEdge||actionHeld);
       if(harness&&harnessArmed){harnessArmed=false;primaryEdge=false;
         // E and X belong to a neighbour or a parcel in reach before the harness; one press does one thing.
-        if(mode==='walk'&&options.claimInteract?.()){/* used */}
+        if((mode==='walk'||mode==='unicycle')&&options.claimInteract?.()){/* used */}
         else if(mode==='walk'&&state?.mode==='climb'&&state.launchReady)launchFromTree();
         else if(mode==='walk'&&hitTest?.branchesNear&&characterConfig.walk.branches&&['climb','branch'].includes(state?.mode))queuedBranch=true;
         else changeHarness();}
@@ -809,7 +818,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     if(!coupled)pilotMatrix.compose(character.object.position,character.object.quaternion,unitScale);
     // Touching down or a wing collapse hands the camera back to the chase view.
     const downed=!!(pose.grounded||pose.collapsed);
-    if(view==='first'&&downed&&presentedDown===false){view='chase';snap=true;yaw=0;pitch=-.34;}
+    if(view==='first'&&downed&&presentedDown===false){leftFirstPerson=true;view='chase';snap=true;yaw=0;pitch=-.34;}
     presentedDown=downed;
     character.object.visible=view==='chase';
     // A collapsed wing falls plainly; a long fall gives one compact rebound, then rests.
@@ -950,6 +959,12 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
   }
   /** B: on foot it brings the unicycle under him (in the air too); riding, it puts it away on the
    * ground, or steps off it in the air; while he tumbles it chooses whether he gets back on. */
+  /** Put him on the unicycle at [x, y], still, facing `heading`, the chase camera behind him (the Ghost Run's start). */
+  function placeOnUnicycle(x,y,heading){
+    state=startFreeride(fr.config,{x,y,z:fr.world.height(x,y),heading});enterFreeride();snap=true;hop=false;accumulator=0;
+  }
+  /** Someone went for him (shared/play/ghost-race.js). */
+  function strike(hit){if(mode==='unicycle')state=strikeRider(state,hit,fr.config);}
   function toggleUnicycle(){
     if(mode==='walk'){
       if(state?.mode&&state.mode!=='walk'){message='Find open ground to ride';return false;}
@@ -990,6 +1005,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     const input={steer:x,push:Math.max(0,y)+(pad?.buttons[7]?.value??0),brake:Math.max(0,-y)+(pad?.buttons[6]?.value??0),
       dig:Math.max(Number(keys.has('KeyX')),button(4)?1:0),tuck:Number(keys.has('ShiftLeft')||keys.has('ShiftRight')||button(1)),stick};
     accumulator+=Math.min(dt,.05);let event=null;
+    if(pinned){accumulator=0;hop=false;}
     while(accumulator>=1/120){state=stepFreeride(state,{...input,jump:hop},1/120,fr.config,fr.world);hop=false;accumulator-=1/120;event=state.event??event;if(state.onFoot)break;}
     if(event){freeEvent=event;if(event in FREE_MESSAGES)message=FREE_MESSAGES[event];}
     if(state.onFoot){freerideToWalk(state,event==='tumble_foot');return;}
@@ -1130,7 +1146,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     character.lookAt(target);character.update(dt,'idle',0,{groundZ:state.z,groundHeight:height});
   }
   function suspend(on){suspended=!!on;if(suspended){keys.clear();queuedPrimary=queuedHarness=hop=queuedSlide=false;}}
-  return {toggleUnicycle,toggleWing,get walkWing(){return walkWing;},get freeEvent(){return freeEvent;},set puppet(fn){puppet=typeof fn==='function'?fn:null;},get puppet(){return puppet;},faceToward,setPlayerMode,suspend,get suspended(){return suspended;},placeOnFoot,recordTape,stopTape,replayTape,constrainCamera(){clearCameraTerrain(camera.position,height,cameraTerrainRadius(camera));},cameraProfile:policy,select,warmArrival,introShot,glideFrom,update,poll,clear,changeHarness,launchHere,launchFromTree,get preferredFlightMode(){return preferredFlightMode;},set preferredFlightMode(next){if(config.modes[next])preferredFlightMode=next;},carry,alight,setWeather,setTimeOfDay,setChallenge,setPilotMotion,fixedEnvironmentSampler,sampleFloor:height,sampleEnvironment(x,y,z){return renderAir.sample(x,y,z);},setEffects(value){effects=value;},get message(){return message;},get underwater(){return mode==='walk'&&underwater;},get weather(){return weather;},get siteIndex(){return siteIndex;},get view(){return view;},get mode(){return mode;},get state(){return state;},get shot(){return shot;},cancelShot(){shot=null;},get shotActive(){return shot!==null;},get air(){return state&&config.modes[mode]?sampleAir(config,air,state,time,height):null;},get timeOfDay(){return timeOfDay;},
+  return {placeOnUnicycle,strike,/** Held on the start line. */set pinned(on){pinned=!!on;},toggleUnicycle,toggleWing,get walkWing(){return walkWing;},get freeEvent(){return freeEvent;},set puppet(fn){puppet=typeof fn==='function'?fn:null;},get puppet(){return puppet;},faceToward,setPlayerMode,suspend,get suspended(){return suspended;},placeOnFoot,recordTape,stopTape,replayTape,constrainCamera(){clearCameraTerrain(camera.position,height,cameraTerrainRadius(camera));},cameraProfile:policy,select,warmArrival,introShot,glideFrom,update,poll,clear,changeHarness,launchHere,resumeFlight,launchFromTree,get preferredFlightMode(){return preferredFlightMode;},set preferredFlightMode(next){if(config.modes[next])preferredFlightMode=next;},carry,alight,setWeather,setTimeOfDay,setChallenge,setPilotMotion,fixedEnvironmentSampler,sampleFloor:height,sampleEnvironment(x,y,z){return renderAir.sample(x,y,z);},setEffects(value){effects=value;},get message(){return message;},get underwater(){return mode==='walk'&&underwater;},get weather(){return weather;},get siteIndex(){return siteIndex;},get view(){return view;},get mode(){return mode;},get state(){return state;},get shot(){return shot;},cancelShot(){shot=null;},get shotActive(){return shot!==null;},get air(){return state&&config.modes[mode]?sampleAir(config,air,state,time,height):null;},get timeOfDay(){return timeOfDay;},
     prepareFlightLesson,beginFlightLesson,placeGuidedFlight,endGuidedFlight,endFlightLesson(){flightLesson=null;},get flightLesson(){return flightLesson;},
     dispose(){renderAir.dispose();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('blur',clear);window.removeEventListener('gamepaddisconnected',clear);document.removeEventListener('visibilitychange',clear);canvas.removeEventListener('pointercancel',cancel);canvas.removeEventListener('lostpointercapture',cancel);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointermove',move);}};
 }

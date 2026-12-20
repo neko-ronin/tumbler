@@ -35,11 +35,11 @@
     },
     {
       "path": "client/web/data/reflections/probes.json",
-      "sha256": "675d0adb8019acc48087c09a18b5b41973d7e623c8fdb47259b1ea373137f410"
+      "sha256": "42a6d4cc78bd99e9377ebb032a501279d39a714664d6f6fccc46c2587e1bec53"
     },
     {
       "path": "client/web/scene.html",
-      "sha256": "6e2051f0fc308550a45693b94e8fe42b13b22d3c78a81404b338039f96f4743c"
+      "sha256": "c729867132c20ff195aecdb52ce63fd23a96164593025ea3aecc71834b616089"
     },
     {
       "path": "client/web/src3d/actor-shadow.js",
@@ -63,7 +63,15 @@
     },
     {
       "path": "client/web/src3d/audio.js",
-      "sha256": "216dbcef06abe44918be44fcc09237d778a5d46ed9835b002a302755d2c7fc76"
+      "sha256": "1152d9f2fc3d95eaa7d179692380e93546a7b8a4bbbbc88a629224cfa83d8f97"
+    },
+    {
+      "path": "client/web/src3d/boltzman-fx.js",
+      "sha256": "f650f5f5ff41ecf24e71727b1abc9a761c911ee5f05031ad4beb8c84887364d2"
+    },
+    {
+      "path": "client/web/src3d/boltzman-guide.js",
+      "sha256": "349c275b32549374299e19c3ca067bf18b199349c5d9a3a37dd6ea81ba15f4bc"
     },
     {
       "path": "client/web/src3d/canopy-light.js",
@@ -122,8 +130,12 @@
       "sha256": "8190114c878b056d22f9997932bb54bbffd8d2946a7f2f056c0d0340073f327d"
     },
     {
+      "path": "client/web/src3d/course-points.js",
+      "sha256": "71b3b745c9478a85e23a8be148c9d6aca185277a5a41abf2de8114c4966a0035"
+    },
+    {
       "path": "client/web/src3d/details.js",
-      "sha256": "c77516f932a065a5dbe52b95d75b93bac32330110a675a955cf9b26eccc94b1b"
+      "sha256": "7c49894ca03482beff0c94cb14df46bd895386157361b7974e5606020137239d"
     },
     {
       "path": "client/web/src3d/ecology.js",
@@ -238,6 +250,10 @@
       "sha256": "6ad3838975d43daefb3fe90b1cc3529ef35d27d42fb29869bf0b4aeba14159f6"
     },
     {
+      "path": "client/web/src3d/ghost-race.js",
+      "sha256": "60e07df50f4525e688dfa60af389ea122f8e9de16532ffdaa2a7fa46c5815f35"
+    },
+    {
       "path": "client/web/src3d/glb.js",
       "sha256": "adbac0e16883ea4fa723c33e4b3757038b56588ad1f0c8331d8f37253adbd111"
     },
@@ -275,7 +291,7 @@
     },
     {
       "path": "client/web/src3d/journey-hours.js",
-      "sha256": "1158f708f8a1fa2c2a18cf8049876b053741bf2ddbd3161ef6ca8da659d05604"
+      "sha256": "b200037f4c7fc2822582ef645c765355f145bf4602df43c51fe968b9a3fca793"
     },
     {
       "path": "client/web/src3d/katana-fx.js",
@@ -287,7 +303,7 @@
     },
     {
       "path": "client/web/src3d/main.js",
-      "sha256": "3fd92e5f0dd34aed8ab0d89ae98085f7bd366555c1b67dd19737b7f5eb631ee6"
+      "sha256": "5546d6be1927d042f71bd5c395001636083b76c7b3ef3229df9e591b0248f6e2"
     },
     {
       "path": "client/web/src3d/meadow-shading.js",
@@ -307,7 +323,7 @@
     },
     {
       "path": "client/web/src3d/navigation.js",
-      "sha256": "51b8d86edf8df1f66af843a369a1710474ac3afcde2eca4666446535c857f020"
+      "sha256": "c159dbd1ef0cf0fb03bf8e501fe748ceae3783d4d4aec50961ac510743c83ff8"
     },
     {
       "path": "client/web/src3d/neighbours.js",
@@ -323,7 +339,7 @@
     },
     {
       "path": "client/web/src3d/organoid-encounter.js",
-      "sha256": "df02a7c18a858c697c0e51aa6f2739ffb4b7f89cf5d43ff65251b418df588bab"
+      "sha256": "ad562cffc863b7733551fb7090f24c720cc0015996716121a5cf73b0a83772e1"
     },
     {
       "path": "client/web/src3d/organoid-material.js",
@@ -331,7 +347,7 @@
     },
     {
       "path": "client/web/src3d/organoid-tutor.js",
-      "sha256": "5a123f25ce9954171c07b891cb5270915563ebf703be187288133bf481c0ed06"
+      "sha256": "fb4b98bdee033971312f37d57369ab6d590b1183fd38e3bea20bc29b28c7d227"
     },
     {
       "path": "client/web/src3d/organoid-wake.js",
@@ -383,7 +399,7 @@
     },
     {
       "path": "client/web/src3d/player-ui.js",
-      "sha256": "3d15a1273aa0cf0bb57cdc13873fb7b26238dff13bc01c41c30722ee3cdf6d2f"
+      "sha256": "d62bc63a0e25d6b21348f9d5fa04bbf303d3338d24b8a0a81d01ac92aacdfdff"
     },
     {
       "path": "client/web/src3d/player-visibility.js",
@@ -392,6 +408,10 @@
     {
       "path": "client/web/src3d/provenance.js",
       "sha256": "b1a123f495a66b7966995962913a49b0ec94b2524bab53d0592edffe38e9f9fb"
+    },
+    {
+      "path": "client/web/src3d/race-course.js",
+      "sha256": "d1daef0c8f062014a6c6183e35fb7ae595a7cde6a8c56f78cd5464bba47bb159"
     },
     {
       "path": "client/web/src3d/redwood-rendering.js",
@@ -539,7 +559,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "abab4ba74d4c099a490376c3bc75e3175b8de8149337233e756bc2441bc96ce4"
+      "sha256": "b60ef949eae4c287f94f1359cc2a87b365503ef5ecdf1bc2c95a13eb4c16c72e"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -595,11 +615,11 @@
     },
     {
       "path": "shared/activities/balance.js",
-      "sha256": "6b98c2a72f801974ebdcc40ae00de3fc60fdaadb58f5de78e152896a330dfefe"
+      "sha256": "da25c04fe853244ebd29eaf87cbe81b532a29ccb49600781271e129afacee584"
     },
     {
       "path": "shared/activities/balance.json",
-      "sha256": "f47db1d13b8a439cf59afdbbfd65100b4fae1ddac712c3c0d961b6c55bde3eea"
+      "sha256": "c61aae8abef8d6d8531809fa67fb339aa3805161ef400cdd799ce9eb6af1f412"
     },
     {
       "path": "shared/activities/branches.js",
@@ -635,11 +655,11 @@
     },
     {
       "path": "shared/activities/flight.js",
-      "sha256": "e1c439b8ff3e787eb8b6d220622747522c6eea2d6688e6996dcf1b3e165554ca"
+      "sha256": "5f445fac115b7d29bd437f8e688202fc521a2287137c65027d4703e8c6b47108"
     },
     {
       "path": "shared/activities/flight.json",
-      "sha256": "2f142c35ed81c7879bdc4da7a3c76dc419b548821dcc7cbde1093f55380cb606"
+      "sha256": "1eaeb6e37f0bd36c0f0541ed88e406be33b69784a8eb44cd688da3079892b1da"
     },
     {
       "path": "shared/activities/forest-spacing.js",
@@ -647,11 +667,11 @@
     },
     {
       "path": "shared/activities/freeride.js",
-      "sha256": "7c05d8e1e3fdcf156e390166b4def6ecb641b41c581ff464704d873918a110b1"
+      "sha256": "62c9d6ea2a7e933783565778294ee36090cc64e6e42ff43a5f72c6b4726bf98d"
     },
     {
       "path": "shared/activities/freeride.json",
-      "sha256": "78051ea63ebb97c0ea5d58058100b4dd8d9888e1a43ba2e6d3d8d5f9ccc3b7e3"
+      "sha256": "0c12f7f6513290fafcffc0d4bf9684da22ab5b2ea29943afaabe4051ed43a5f9"
     },
     {
       "path": "shared/activities/generators.js",
@@ -668,6 +688,14 @@
     {
       "path": "shared/activities/gondola.json",
       "sha256": "3f44fac1795f8511b5beb0788a9f6204a10e30fec1a0102fa85f03eb0f80f148"
+    },
+    {
+      "path": "shared/activities/guided-course.js",
+      "sha256": "a6dffdc30a87941163669f1833848c2578a0a32a9b40cc915624dd4e4537ec9a"
+    },
+    {
+      "path": "shared/activities/guided-courses.json",
+      "sha256": "e342b55a33eae78c42800fb65cdd446c8ee58603646bfe758f20c7ac0738f178"
     },
     {
       "path": "shared/activities/moves.js",
@@ -687,7 +715,7 @@
     },
     {
       "path": "shared/activities/ride.js",
-      "sha256": "7966390a25f5d3aa4b354a951f2c8e2b4e2c422d8b205a4265ee247d5b6ff6cb"
+      "sha256": "1d696452f057fd51a9eef69badbc3ccd3b49423d69d6b09feeb4ddd9bf831686"
     },
     {
       "path": "shared/activities/ride.json",
@@ -735,7 +763,7 @@
     },
     {
       "path": "shared/activities/walk.js",
-      "sha256": "553cf9f2a0545178c85d814796f7674c0a35ba39c67c76fa89403023cfec2da2"
+      "sha256": "70bf1f0f447ea4efacf814ee4f96ac5c5ef848c22578057d7626332e6169f1ae"
     },
     {
       "path": "shared/activities/wall.js",
@@ -759,7 +787,7 @@
     },
     {
       "path": "shared/ecology/aquatic.json",
-      "sha256": "b058bf56db71659e59496c320fcf43256dc6fa9c89d767ba04df94ec03132276"
+      "sha256": "a5d0fa7b112920244a35d9524ca3be8aa3309b6ebec5f89eeb7bfa5243cd09e4"
     },
     {
       "path": "shared/ecology/habitats.json",
@@ -959,7 +987,7 @@
     },
     {
       "path": "shared/geometry/granite/geology.json",
-      "sha256": "64e7f411f60b50a20344be3df281b7f99a02b6b4318d16377a097a65c425c8da"
+      "sha256": "1772451cdab90738f357a540047fd66d641de80661d6390a342ffa8b2c29eb42"
     },
     {
       "path": "shared/geometry/granite/surface.js",
@@ -1258,6 +1286,18 @@
       "sha256": "fee4d150f9efd31c3f2c52493101148b7654b00cb5d38c9f9a296a21b251a75d"
     },
     {
+      "path": "shared/play/ghost-race.js",
+      "sha256": "b8f7217f8e464b6a26e93c3d325f3a1ef5599a71ac2291bce6b0b3200da65f8a"
+    },
+    {
+      "path": "shared/play/ghost-race.json",
+      "sha256": "7107dbadfef10b376dd8df7b609b68869e041a852b30e4fa586014b049c4a890"
+    },
+    {
+      "path": "shared/play/ghost-run.json",
+      "sha256": "3ca78438544591300f23a7f46db07aae0c33de81b2279a56958e1d023dbfac3c"
+    },
+    {
       "path": "shared/play/interact.js",
       "sha256": "d5910c1e9700ee4e5aa82a7647fa7209a7dea7aae0a4d5a77eea912d9e625090"
     },
@@ -1339,7 +1379,7 @@
     },
     {
       "path": "shared/world/out/landscape_transition.json",
-      "sha256": "eeda775e453bd0af94857694f555323d60a50d750efbd98955e695375b8bc18c"
+      "sha256": "b76defb65bba9449cbebe770b49eb2e0aa88556a0dd081980a5ec6d69b2590a7"
     },
     {
       "path": "shared/world/out/placement.json",
@@ -1347,11 +1387,15 @@
     },
     {
       "path": "shared/world/out/river_granite.json",
-      "sha256": "020752fe595df1af0a5d28064d7f29d1c437c81e8a168a43a4012c6a98592870"
+      "sha256": "0081f4e16e6aac1dcc9e9b5cbc53999a5a16486e490846571a1eddf2e60fda0f"
     },
     {
       "path": "shared/world/out/snow_cover.json",
       "sha256": "a0e8039748f0ee7fac6bd261824d2955dbe95019014f0827261aba30f866aaef"
+    },
+    {
+      "path": "shared/world/trail_refit.json",
+      "sha256": "322d3951836baad8fb5fcb4d2b6eb2c5d7737380864fffe186aef0c34fa3d1ad"
     },
     {
       "path": "shared/world/worldmap.json",
@@ -1436,7 +1480,7 @@
     "shared/geometry/waterside/split_rock.glb": "shared/geometry/waterside/split_rock.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "493892fd",
+  "commit": "a01881ce",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

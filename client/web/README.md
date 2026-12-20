@@ -1,3 +1,36 @@
+# The Ghost Run and the safe trails — web v0.22.0, 2026-12-19
+
+**Trails are the safe way through.** The player and the cats cannot slip, trip or roll while on a trail's tread, and
+anyone who tumbles onto one is caught. T2, T5 and T6 were refitted to the finished ground (`node
+shared/terrain/refit-trails.mjs` writes `shared/world/trail_refit.json`, applied over the world map at load, so the
+terrain is not solved again); stretches of T5 and T6 had been left buried in the falls' rock step.
+
+**The Ghost Run** goes 1.3 km from Tumble Hill down to the tree village on a new bike trail (T7: banked corners, rollers, two
+table tops, a kicker at the village street, four log rails). **E** at the start board puts him on the unicycle beside a
+ghost: the valley's own run at first, then his best. The board says it is only a replay. It is, until it is within 14 m.
+
+- **The shove:** it comes alongside and cocks an arm. Brake, or lean into it first and *it* goes down.
+- **The sword:** it drops back to his wheel and the blade comes out. Hop, and it bites dirt and throws the ghost.
+- A crash buys 5 s of peace. Off the trail for 3 s puts him back on. **E** twice starts over.
+- Rules `shared/play/ghost-race.{js,json}`; shown by `src3d/ghost-race.js` and `src3d/race-course.js`. The best run is kept in
+  this browser (`tumbler.ghost-run`).
+- Ride it with real keys: `client/web/tools/ride-ghost-run.cjs`. Record: `docs/reviews/ghost-run-2026-12-19/`.
+
+# Guided speed-wing courses — web v0.21.0, 2026-12-19
+
+**Four courses** for the speed wing: North Edge Snowfields, East Slope Weave, High Gully and Rolling Snow. Open the map (**Esc** or **M**),
+pick one at the map's edge and Fly. Boltzman flies ahead and shows the way; his rings mark the moves. Fall behind and the line bends
+to you; crash and you are back in the air at once.
+
+**Points** for rings: 100, then 100 more for each in a row up to 500, and 500 for finishing. Nothing is saved.
+
+**The map**: the North Wall flight and its L / Y shortcut are gone. Courses are flown in late afternoon or at golden hour; travelling
+later than that moves time on to the next late afternoon.
+
+**Not yet done:** the lunch-spot celebration at the end of a course, and a person's ear on the sounds. Course pages:
+`docs/courses/`. Record: `docs/reviews/s3-course-2026-12-16/README.md`. Checks:
+`node --test client/web/tests/course-points.test.mjs shared/tests/guided-course.test.mjs`.
+
 # Rope swings and the natural landscape — web v0.20.0, 2026-12-19
 
 **Rope swings** (`shared/activities/swing.js`). Run at a rope and press **Space**: he catches it. Hold a direction to swing, and press

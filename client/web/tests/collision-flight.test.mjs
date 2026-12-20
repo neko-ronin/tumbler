@@ -9,7 +9,7 @@ const read=p=>JSON.parse(readFileSync(new URL(p,import.meta.url)));
 const shipped=read('../../../shared/activities/flight.json'),walk=read('../../../shared/characters/player.json').walk;
 // Calm, thermal-free air over flat ground at 0, so only the obstacles act.
 const config={...shipped,thermals:[],wind:{...shipped.wind,speed_mps:0,gust_mps:0},weather:{soaring:{wind_scale:0,gust_scale:0,thermal_scale:0,turbulence_mps:0}},
-  collapse:{terminal_mps:15,restitution:.2,knock:.15,foliage_drag_per_s:1.5}};
+  collapse:{terminal_mps:50,restitution:.2,knock:.15,foliage_drag_per_s:1.5}};
 const {collapse:_,coupled:__,...older}=config,flat=()=>0,lc=config.landing_clearance_m;
 const site={xy_m:[0,0],heading_deg:0,clearance_m:60};
 const fly=(cfg,hit,dt,seconds,each=()=>{},s=launchFlight(cfg,'paraglider',site,flat))=>{
@@ -69,9 +69,9 @@ test('touchdown releases active coupled particles without changing the prior phy
 test('a collapsed wing falls and lands',()=>{
  let s={...launchFlight(config,'paraglider',site,flat),z:40+lc,collapsed:true,vx:8,vy:0,vertical:-1};
  let t=0;
- for(;t<6&&!s.grounded;t+=1/120){const p=s;s=stepFlight(s,{},1/120,t,config,245,flat,null);assert.ok(s.grounded||Math.hypot(s.x-p.x,s.y-p.y,s.z-p.z)>1e-6,'never held in the air');}
- assert.ok(s.grounded,`landed within 6 s (${t.toFixed(2)} s)`);
- assert.ok(s.landingSpeed>=10&&s.landingSpeed<=15.5,`landing speed ${s.landingSpeed}`);
+ for(;t<4&&!s.grounded;t+=1/120){const p=s;s=stepFlight(s,{},1/120,t,config,245,flat,null);assert.ok(s.grounded||Math.hypot(s.x-p.x,s.y-p.y,s.z-p.z)>1e-6,'never held in the air');}
+ assert.ok(s.grounded,`landed within 4 s (${t.toFixed(2)} s)`);
+ assert.ok(s.landingSpeed>=24&&s.landingSpeed<=Math.sqrt(1+2*9.81*40),`landing speed ${s.landingSpeed}`);
  assert.equal(s.collapsed,true);
 });
 
@@ -89,10 +89,18 @@ for(const mode of ['paraglider','parakite','paramotor'])test(`${mode}: collapsed
   assert.ok(speeds[i]>speeds[i-1]);
   assert.ok(drops[i]>drops[i-1],'later frames cover more vertical distance');
  }
- assert.ok(speeds[0]>4&&speeds[0]<4.4,'0.5 s of acceleration, not an immediate fixed sink speed');
- assert.ok(speeds[1]>7&&speeds[1]<7.5,'one second of acceleration');
- assert.ok(speeds.at(-1)>12&&speeds.at(-1)<config.collapse.terminal_mps,'drag approaches terminal speed');
+ assert.ok(speeds[0]>4.8&&speeds[0]<4.91,'0.5 s of acceleration, not an immediate fixed sink speed');
+ assert.ok(speeds[0]>4.8&&speeds[1]>9.6&&speeds[1]<9.81,'one second of nearly free fall');
+ assert.ok(speeds.at(-1)>25&&speeds.at(-1)<3*9.81,'three seconds in, still close to free fall');
  assert.equal(start.vertical,0,'the input state is not mutated');
+});
+
+test('a fall out of a fast dive keeps speeding up, and no fall passes terminal speed',()=>{
+ let s={...launchFlight(config,'parakite',site,flat),z:3000,collapsed:true,vx:30,vy:0,vertical:-18};
+ for(let i=0;i<120;i++)s=stepFlight(s,{},1/120,i/120,config,245,flat,null);
+ assert.ok(-s.vertical>24,`one second on he falls at ${(-s.vertical).toFixed(1)} m/s, faster than the 18 he began with`);
+ for(let i=0;i<120*20;i++)s=stepFlight(s,{},1/120,i/120,config,245,flat,null);
+ assert.ok(-s.vertical>48&&-s.vertical<=50,`terminal ${(-s.vertical).toFixed(1)} m/s`);
 });
 
 test('collapsed gravity gives the same fall at 30, 60 and 120 Hz and ignores flight controls',()=>{
