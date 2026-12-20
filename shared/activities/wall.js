@@ -148,7 +148,7 @@ const NATURAL=shape=>shape?.kind==='boulder'||shape?.kind==='log';
  * sloping shoulder his hands keep their level. Holding on reaches a little farther in (`reach`) than catching, so a lip
  * he has hold of is not lost to a bulge that pushes him out. */
 function lipAt(world,config,x,y,n,near,slack,reach=.75){
-  const r=config.radius_m,hit=world.hitTest?.contact?.([x,y,near-.3],r+reach-.15);if(!hit||!NATURAL(hit.shape))return null;
+  const r=config.radius_m,hit=world.hitTest?.contact?.([x,y,near-.3],r+reach-.15);if(!hit||!NATURAL(hit.shape)||hit.shape.leaning)return null;  // a leaning trunk has no top to climb on to
   const l=Math.hypot(hit.normal[0],hit.normal[1]);if(l<.3)return null;
   const m=[hit.normal[0]/l,hit.normal[1]/l];if(m[0]*n[0]+m[1]*n[1]<.3)return null;
   let best=null;

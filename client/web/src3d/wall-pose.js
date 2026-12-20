@@ -57,6 +57,12 @@ export function createWallPose(model,{turnWorld,reachFoot,keep,legs}){
         if(!wall.fly)for(const leg of legs)reachFoot(leg,leg.heel.getWorldPosition(V()).add(V().set(Math.cos(wall.heading),.35,-Math.sin(wall.heading)).multiplyScalar(.22*Math.max(0,ahead)*on)));
         for(const p of paws)p.at=null;phase=null;drop=dropV=lean=0;return;
       }
+      if(ready&&wall?.mode==='toward-rope'){
+        // In the air toward a rope: both paws go out to where he will take it.
+        const r=wall.rope,z=Math.min(r.z-.3,Math.max(r.z-r.len+.2,wall.z+1.3));hold=Math.max(hold-dt/.15,ease(wall.near));
+        if(hold>.01)arms.forEach((arm,i)=>reachHand(arm,V().set(r.x,z-(i?.18:0),-r.y),hold));
+        for(const p of paws)p.at=null;phase=null;on=drop=dropV=lean=0;return;
+      }
       hold=0;
       if(ready&&wall?.wallPhase==='vault'&&wall.vaultAt){
         const a=wall.leapFrom,b=wall.leapTo,c=wall.vaultAt,far=Math.hypot(b[0]-a[0],b[1]-a[1])||1,w=plantPose(wall.jumpProgress??0,Math.hypot(c[0]-a[0],c[1]-a[1])/far);

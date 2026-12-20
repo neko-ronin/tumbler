@@ -5,7 +5,7 @@
  * ledge; a cairn stands at the foot and at the top. Placed from the drawn ground; deterministic.
  */
 import {hash} from './moraine.js';
-const HOLD='climb/hold.glb',SPLIT='waterside/split_rock.glb';
+const HOLD='climb/hold.glb',SPLIT='waterside/split_rock.glb',ROCK='waterside/river_rock.glb',LOG='deadfall/fallen_redwood.glb';
 
 /** Cliffs worth a route inside `area` ([x0, y0, x1, y1]): [{path: [[x, y]...], rise}], highest first, `spacing` m apart.
  * `path` runs up the fall line from where he stands at the foot to the first ground over the brow that he could stand on. */
@@ -49,10 +49,15 @@ export function routeHolds({path},height){
   return out;
 }
 
+/** A cairn, as walkers leave to mark a way: four split stones, each on the last. */
+export function buildCairn(x,y,height){
+  const out=[];let z=height(x,y);[.62,.46,.34,.22].forEach((s,k)=>{const w=hash(x,y,2500+k);out.push({asset:SPLIT,position_m:[x+(w-.5)*.12*s,y+(hash(x,y,2510+k)-.5)*.12*s,z-(k?.03:.08)],yaw_deg:w*360,scale:[s,s,s],tint:[.8,.79,.75],moraine:true,hold:true});z+=.5*s;});return out;
+}
+
 /** What a route adds to the scene: its holds and a cairn at the foot and the top, as rock records (rock-lod.js). */
 export function routeStones(route,holds,height){
   const stones=holds.map(h=>({asset:HOLD,position_m:[h.x-h.n[0]*.04*h.size,h.y-h.n[1]*.04*h.size,h.z],yaw_deg:Math.atan2(h.n[1],h.n[0])*180/Math.PI,scale:[h.size,h.size,h.size],tint:[.86,.85,.81],moraine:true,hold:true}));
-  const cairn=(x,y)=>{let z=height(x,y);[.62,.46,.34,.22].forEach((s,k)=>{const w=hash(x,y,2500+k);stones.push({asset:SPLIT,position_m:[x+(w-.5)*.12*s,y+(hash(x,y,2510+k)-.5)*.12*s,z-(k?.03:.08)],yaw_deg:w*360,scale:[s,s,s],tint:[.8,.79,.75],moraine:true,hold:true});z+=.5*s;});};
+  const cairn=(x,y)=>stones.push(...buildCairn(x,y,height));
   const [x0,y0]=route.path[0],[x1,y1]=route.path.at(-1),a=route.path[Math.min(12,route.path.length-1)],b=route.path[Math.max(0,route.path.length-12)],unit=(u,v)=>{const l=Math.hypot(u,v)||1;return [u/l,v/l];};
   const out=unit(x0-a[0],y0-a[1]),on=unit(x1-b[0],y1-b[1]);
   cairn(x0+out[0]*3-out[1]*1.8,y0+out[1]*3+out[0]*1.8);cairn(x1+on[0]*2.5-on[1]*1.5,y1+on[1]*2.5+on[0]*1.5);
@@ -96,4 +101,41 @@ export function rockTops(stones,hitTest,height,cell=10){
     if(best){const k=key(Math.floor(best.x/cell),Math.floor(best.y/cell));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(best);}
   }
   return (x,y,reach)=>{const out=[];for(let i=Math.floor((x-reach)/cell);i<=Math.floor((x+reach)/cell);i++)for(let j=Math.floor((y-reach)/cell);j<=Math.floor((y+reach)/cell);j++)for(const t of grid.get(key(i,j))??[])if(Math.hypot(t.x-x,t.y-y)<=reach)out.push(t);return out;};
+}
+
+/** The linked routes: ways to keep moving from one thing to climb, run over or swing on to the next. `legs` are open ground between
+ * features already in the world (core x, y), and linkStones fills them. `way` is the whole route as it is played, for the check
+ * (client/web/tools/review-route.cjs).
+ *  - high line: the 105 m climb, the stones and outcrop at its top, the meadow (the gentle way across it: the ground falls away west of the first outcrop), the second line of stones, the gorge rim, over the gorge
+ *    by rope, and out along the far bank.
+ *  - short cliff: the 29 m climb, then down the line of stones behind it. */
+export const LINKED_ROUTES=[
+  {name:'high line',climb:[-293,720],legs:[[[-261,736],[-246,763],[-234,788]],[[-255,798],[-247,826],[-250,846],[-249,862],[-254,874],[-264,888],[-266,899],[-280,910],[-292,931],[-304,955],[-325,973],[-328,984]],[[-324,1026],[-306,1044],[-300,1068],[-300,1092],[-300,1124]],[[-358,1129],[-378,1134],[-404,1141]]],
+    way:[[-261,736],[-246,763],[-234,790],[-253,789],[-255,798],[-247,826],[-250,846],[-249,862],[-254,874],[-264,888],[-266,899],[-280,910],[-292,931],[-304,955],[-325,973],[-328,984],[-334,1014],[-324,1026],[-306,1044],[-300,1068],[-300,1092],[-300,1126],'ropes',[-358,1129],[-378,1134],[-404,1141]]},
+  {name:'short cliff',climb:[-140,442],legs:[[[-130,468],[-116,470],[-102,468]]],way:[[-131,460],[-130,468],[-116,470],[-102,468],[-90,466],[-64,478],[-52,484]]},
+];
+/** What fills a leg: a train of erratics, as ice leaves them, about a stone's run apart. Most are low enough to vault, some tall enough to
+ * spring onto and run off, one a windfallen trunk where the ground is even; small ones lie about them, and a cairn stands by the way now
+ * and then. `open(x, y)` is false where a stone may not go. Records as moraine.js makes them; `logs` apart, for the ferns and the grass. */
+export function linkStones(path,height,open,{every=14,ends=9}={}){
+  const stones=[],logs=[],seg=path.slice(1).map((b,i)=>{const a=path[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);return {a,l,d:[(b[0]-a[0])/l,(b[1]-a[1])/l]};}),total=seg.reduce((t,q)=>t+q.l,0);
+  const at=t=>{for(const q of seg){if(t<=q.l||q===seg.at(-1))return {x:q.a[0]+q.d[0]*t,y:q.a[1]+q.d[1]*t,d:q.d};t-=q.l;}};
+  const tint=(x,y)=>{const w=hash(x,y,4001);return [.72+.18*w,.74+.17*w,.68+.15*w];},rock=(x,y,s,k)=>stones.push({asset:ROCK,position_m:[x,y,height(x,y)-(s<.8?.25:.12)*s],yaw_deg:hash(x,y,4002+k)*360,scale:[s,s,s],tint:tint(x,y),moraine:true});
+  for(let t=ends,k=0;t<total-ends;k++){
+    const {x:px,y:py,d}=at(t),n=[-d[1],d[0]],w=hash(px,py,4010);let x=px,y=py,ok=false;
+    for(const off of [0,1.2,-1.2,2.2,-2.2]){x=px+n[0]*off;y=py+n[1]*off;if(open(x,y)){ok=true;break;}}
+    const straight=[-16,16].every(o=>{const q=at(Math.max(0,Math.min(total,t+o))).d;return q[0]*d[0]+q[1]*d[1]>.96;});
+    t+=every*(.85+.3*hash(px,py,4011));if(!ok)continue;
+    // A trunk across the way, crossed between its root plate and its first broken limb (those would stop him), once on a long leg, where the way runs straight: at a bend it would lie along it.
+    if(!logs.length&&total>90&&k>=2&&straight){
+      const side=w<.5?1:-1,s=.9,a=Math.atan2(n[1]*side,n[0]*side),bx=x-Math.cos(a)*6.5*s,by=y-Math.sin(a)*6.5*s;const on=q=>height(bx+Math.cos(a)*q*s,by+Math.sin(a)*q*s),rise=(on(22)-on(0))/(22*s);let over=0,under=0,clear=Math.abs(rise)<.45;
+      // It lies along the slope, so only the ground's bumps under it matter.
+      for(let q=-2;q<=22;q+=2){const v=on(q)-on(0)-rise*q*s;over=Math.max(over,v);under=Math.min(under,v);if(!open(bx+Math.cos(a)*q*s,by+Math.sin(a)*q*s))clear=false;}
+      if(clear&&over-under<1.3){logs.push({asset:LOG,position_m:[bx,by,on(0)+over-.24*s],yaw_deg:a*180/Math.PI,pitch_deg:Math.atan(rise)*180/Math.PI,scale:[s,s,s],tint:[.95,.94,.92],deadfall:true});continue;}
+    }
+    rock(x,y,w<.72?1.65+.4*hash(px,py,4012):2.8+.5*hash(px,py,4013),0);
+    for(let j=0;j<3;j++){const a=hash(px,py,4020+j)*6.28,r=2.1+1.6*hash(px,py,4030+j),sx=x+n[0]*Math.sign(Math.cos(a)||1)*r+d[0]*Math.sin(a)*1.4,sy=y+n[1]*Math.sign(Math.cos(a)||1)*r+d[1]*Math.sin(a)*1.4;if(open(sx,sy))rock(sx,sy,.28+.28*hash(px,py,4040+j),j+1);}
+    if(k%4===1){const cx=px+n[0]*3.4-d[0]*4,cy=py+n[1]*3.4-d[1]*4;if(open(cx,cy))stones.push(...buildCairn(cx,cy,height));}
+  }
+  return {stones,logs};
 }

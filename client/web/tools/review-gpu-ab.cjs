@@ -6,13 +6,14 @@
  *  VARIANTS  JSON {name: page expression}; each runs after the previous variant's undo list (window.reset_) is
  *            emptied, so a variant pushes its own undo, e.g. {"base":"0","base2":"0","off":"...;reset_.push(()=>...)"}.
  *            Keep a duplicate baseline: it is the noise check.
+ *  POSES  JSON {name:{eye:[east,north,metres up],look:[the same]}}, for views other than the three usual ones.
  *  ROUNDS (5), WIN ms per sample (2500).
  * Prints, per pose, the median GPU ms per frame of each variant and its change from the first.
  * Timing uses EXT_disjoint_timer_query_webgl2: one query spans everything between two animation frames.
  */
 const {chromium}=require('playwright');
 const variants=JSON.parse(process.env.VARIANTS||'{"base":"0","base2":"0"}'),rounds=+(process.env.ROUNDS||5),win=+(process.env.WIN||2500);
-const poses={meadowLow:{eye:[0,800,2],look:[0,1800,60]},edgeEast:{eye:[1800,0,2],look:[4000,0,40]},landing40:{eye:[600,-250,40],look:[0,1500,100]}};
+const poses=process.env.POSES?JSON.parse(process.env.POSES):{meadowLow:{eye:[0,800,2],look:[0,1800,60]},edgeEast:{eye:[1800,0,2],look:[4000,0,40]},landing40:{eye:[600,-250,40],look:[0,1500,100]}};
 setTimeout(()=>{console.error('review-gpu-ab: no result after 15 minutes');process.exit(3);},900000).unref();
 (async()=>{
  const browser=await chromium.launch({headless:false,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']});
@@ -54,5 +55,5 @@ setTimeout(()=>{console.error('review-gpu-ab: no result after 15 minutes');proce
  const med=a=>{a=a.filter(Number.isFinite).sort((x,y)=>x-y);return a.length?a[a.length>>1]:NaN;};
  for(const [pose,vs] of Object.entries(out)){const base=med(vs[Object.keys(vs)[0]]);console.log(pose,Object.entries(vs).map(([v,a])=>`${v} ${med(a).toFixed(2)}ms (${((med(a)/base-1)*100).toFixed(0)}%) n=${a.filter(Number.isFinite).length}/${a.length}`).join(' | '));}
  if(errors.length)console.log('errors',errors.slice(0,3));
- await browser.close();process.exit(errors.length?1:0);
+ await Promise.race([browser.close(),new Promise(r=>setTimeout(r,4000))]);process.exit(errors.length?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});

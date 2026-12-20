@@ -11,6 +11,7 @@ import {flightInput} from './flight-input.js';
 import {parakiteLessonLift,startParakiteLesson,stepParakiteLesson} from '../../../shared/activities/parakite-lesson.js';
 import {gaitFor,unharnessFlight,reharnessWalk,relaunchGround,relaunchRefusal,safeWalkGround,walkSpawn} from '../../../shared/activities/walk.js';
 import {stepMoves} from '../../../shared/activities/moves.js';
+import {ropeAhead} from '../../../shared/activities/swing.js';
 import {stairFloor,stairPoint,stairFrame} from '../../../shared/activities/stairs.js';
 import {playTape} from '../../../shared/activities/balance.js';
 import {createFixedAirSampler} from './fixed-air.js';
@@ -52,7 +53,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
   const refreshAir=()=>{air=worldmap.wind.diurnal?{...worldmap.wind,phase:timeOfDay}:worldmap.wind;};
   refreshAir();
   let puppet=null;
-  let queuedSlide=false,queuedBranch=false,actionArmed=false,harnessArmed=false,actionHeld=false,queuedPrimary=false,queuedHarness=false,message='',parkedWing=null,underwater=false;
+  let ropeLook=false,queuedSlide=false,queuedBranch=false,actionArmed=false,harnessArmed=false,actionHeld=false,queuedPrimary=false,queuedHarness=false,message='',parkedWing=null,underwater=false;
   const director=createFollowCamera(),boom=createCameraBoom(),range=createFollowRange();
   let movementYaw=null,lastInput=[0,0],terrainLift=0,manualLeadDelay=0,stairIntent=null;
   const groundLead=new T.Vector3(),leadGoal=new T.Vector3(),leadAim=new T.Vector3();
@@ -663,6 +664,10 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
       character.object.quaternion.slerp(goal,1-Math.exp(-dt*14));
     }
     const jumping=state.jumpPhase&&state.jumpPhase!=='grounded';
+    // A rope ahead of him: he looks up at it as he runs, and once in the air his paws go out to it (wall-pose.js).
+    const ropeGoal=ropeAhead(state,options.ropes),ropeReach=ropeGoal&&state.grounded===false?{...state,mode:'toward-rope',rope:ropeGoal.rope,near:Math.max(0,Math.min(1,(4.2-ropeGoal.far)/2.2))}:null;
+    if(ropeGoal||ropeLook)character.lookAt(ropeGoal?{x:ropeGoal.rope.x,y:ropeGoal.rope.y,z:Math.min(ropeGoal.rope.z,state.z+4)}:null);
+    ropeLook=!!ropeGoal;
     // On rock: which way he is moving over the face [across, up], 0..1, for his reaching paws and the climbing clip under them.
     const onRock=onBark&&state.mode==='wall'?state:null;let rock=null,rockClimb=null;
     if(onRock){const n=state.wallN,dx=(state.x-fromX)/Math.max(dt,1e-3),dy=(state.y-fromY)/Math.max(dt,1e-3),up=(state.z-fromZ)/Math.max(dt,1e-3),across=dx*-n[1]+dy*n[0];
@@ -684,7 +689,7 @@ export function createNavigation(camera,canvas,orbit,ground,config,worldmap,rig,
     if(blade&&!down&&!jumping&&!state.sliding&&!state.dodging&&state.speed>.3)
       character.update(dt,'idle',state.speed,{...options.skateRig.stride(dt,{speed:state.speed,pushing:Math.hypot(input.x,input.y)>.1,scale:characterConfig.scale}),balance:bal,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,groundZ:state.z});
     else{character.object.position.y+=blade;
-    character.update(dt,onBark?'climb':swimming?'swim':down?'balance':walling?'run':jumping?'jump':state.speed>.05?gait:'idle',swimming?Math.hypot(state.speed,state.vz??0):walling?Math.max(state.wallSpeed,characterConfig.walk.run_mps*.7):state.speed,{balance:bal,slide:state.sliding||state.dodging?state:null,climb:onBark?rockClimb??state:null,wall:rock??(state.wallPhase==='vault'||state.mode==='swing'?state:null),holds:options.holds,rockHeight:walkHeight,swim:swimming?state:null,jump:jumping&&!climbing&&!swimming&&!walling?state:null,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,facing:state.speed>.05?Math.atan2(Math.sin(turn),Math.cos(turn)):0,groundZ:branching||walling?state.z:stair?state.z-(state.hopZ??0):floorUnder(state.x,state.y)+blade,groundHeight:branching||walling?()=>state.z:blade?(x,y)=>floorUnder(x,y)+blade:floorUnder,knock:state.knock,knockSide:state.knockSide,bodyClip:stairClip??undefined,bodyTime:stairTime});}
+    character.update(dt,onBark?'climb':swimming?'swim':down?'balance':walling?'run':jumping?'jump':state.speed>.05?gait:'idle',swimming?Math.hypot(state.speed,state.vz??0):walling?Math.max(state.wallSpeed,characterConfig.walk.run_mps*.7):state.speed,{balance:bal,slide:state.sliding||state.dodging?state:null,climb:onBark?rockClimb??state:null,wall:rock??(state.wallPhase==='vault'||state.mode==='swing'?state:ropeReach),holds:options.holds,rockHeight:walkHeight,swim:swimming?state:null,jump:jumping&&!climbing&&!swimming&&!walling?state:null,turnRate:state.turnRate,accel:dt>0?(state.speed-before)/dt:0,facing:state.speed>.05?Math.atan2(Math.sin(turn),Math.cos(turn)):0,groundZ:branching||walling?state.z:stair?state.z-(state.hopZ??0):floorUnder(state.x,state.y)+blade,groundHeight:branching||walling?()=>state.z:blade?(x,y)=>floorUnder(x,y)+blade:floorUnder,knock:state.knock,knockSide:state.knockSide,bodyClip:stairClip??undefined,bodyTime:stairTime});}
     if(parkedWing)rig.userData.flightUpdate?.(dt,parkedWing);
     const profile=policy();let distanceFollow=false,distanceEase=0,distanceStart=false;
     // Tag: the camera looks past him along the line to the other player, a little to one side so he

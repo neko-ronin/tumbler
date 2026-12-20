@@ -16,7 +16,7 @@ import {createAirCues,createMeadowAir} from './air-cues.js';
 import {packMeadowStands,meadowDrynessAt,waterFieldSampler} from './meadow-shading.js';
 import {chooseStoneSites,stoneSite,stoneClearing,seepScore,seepSite,deadfallSite,screeScore,screeFan,outcropScore,outcropSite,logClearing,talusAt,talusApron} from './moraine.js';
 import {traceRill,rillClearing,rillBanks,rillWaterAt,buildRills} from './rills.js';
-import {chooseRoutes,routeHolds,routeStones,holdFinder,boulderRun,rockTops} from './climb-routes.js';
+import {chooseRoutes,routeHolds,routeStones,holdFinder,boulderRun,rockTops,LINKED_ROUTES,linkStones} from './climb-routes.js';
 import {ledgePlants,logFerns,buildMountainPlants} from './mountain-plants.js';
 /** Browser composition only: the core remains the source of the world. */
 import * as T from '../vendor/three.module.min.js';
@@ -44,7 +44,7 @@ import { GroundSampler, HeightGrid, decodeGroundCover,mergeGroundCover,coverAmou
 import { buildCloseMeadow, meadowViewFocus } from './groundcover.js';
 import { buildCornLilies } from './wet-meadow.js';
 import {buildGrassCanopy} from './grass-canopy.js';
-import {buildRopeSwings,gorgeCrossing} from './rope-swings.js';
+import {buildRopeSwings,gorgeCrossing,createRopeCues} from './rope-swings.js';
 import { parseGLB, applyImageBytes, mergePrimitives } from './glb.js';
 import { makeSky, style } from './style.js';
 import { createCloudPass } from './clouds.js';
@@ -463,6 +463,12 @@ export async function main() {
   // Climbing routes (climb-routes.js) up the cliffs he can walk to and stand on top of; nothing grows across them.
   const routes=chooseRoutes([-2000,-2000,2000,2200],groundAt,clearOf).map(route=>({...route,holds:routeHolds(route,groundAt)})).filter(r=>r.holds.length>=5);
   for(const route of routes)stones.push(...routeStones(route,route.holds,groundAt));
+  const linked=[];
+  // The linked routes (climb-routes.js): boulders and a trunk or two on the open ground between things to climb, run over and swing on.
+  for(const leg of LINKED_ROUTES.flatMap(r=>r.legs)){
+    const near=stones.filter(r=>r.scale[0]>.9&&Math.hypot(r.position_m[0]-leg[0][0],r.position_m[1]-leg[0][1])<260);
+    const made=linkStones(leg,groundAt,(x,y)=>clearOf(x,y)&&!near.some(r=>Math.hypot(r.position_m[0]-x,r.position_m[1]-y)<2+r.scale[0]*.8));stones.push(...made.stones,...made.logs);logs.push(...made.logs);linked.push(made);
+  }
   const findHolds=holdFinder(routes.flatMap(r=>r.holds));
   // Grass steps aside under each stone and along each fallen trunk; the forest floor's ferns too (underLog below).
   const underStoneOnly=stoneClearing(stones.filter(r=>!r.deadfall));underLog=logClearing(logs);
@@ -477,7 +483,7 @@ export async function main() {
   scene.add(mountainPlants.group);
   // Nor does grass grow up through a trail's tread: the cover's cells are far coarser than a path.
   ground.underStone=(x,y)=>underStoneOnly(x,y)||underLog(x,y)||(trail(x,y)?.beyond??1)<.2;
-  style.cover.value.userData.stoneSites={sites:sites.map(s=>[s.x,s.y,+s.score.toFixed(2)]),seeps:seeps.map(s=>[s.x,s.y,+s.score.toFixed(2)]),screes:screes.map(s=>[s.x,s.y]),deadfalls:deadfalls.map(s=>[s.x,s.y]),solids:stones.filter(r=>!r.scree&&!r.hold).map(r=>({kind:r.deadfall?'log':'boulder',at:r.position_m.slice(0,2),yaw_deg:r.yaw_deg})),deadfallLogs:logs.filter(l=>l.asset.endsWith('fallen_redwood.glb')).map(l=>[...l.position_m.map(v=>+v.toFixed(2)),+l.yaw_deg.toFixed(1),+l.scale[0].toFixed(2)]),outcrops:outcrops.map(s=>[s.x,s.y]),taluses:taluses.map(s=>[s.x,s.y]),mountainPlants:mountainPlants.stats,runs:runs.map(r=>r.map(b=>[...b.position_m.map(v=>+v.toFixed(1)),+b.scale[0].toFixed(2)])),routes:routes.map(r=>({foot:r.path[0].map(v=>+v.toFixed(1)),top:r.path.at(-1).map(v=>+v.toFixed(1)),rise:+r.rise.toFixed(0),holds:r.holds.map(h=>[+h.x.toFixed(2),+h.y.toFixed(2),+h.z.toFixed(2)])})),rills:rills.map(l=>l.filter((_,i)=>i%6===0||i===l.length-1).map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.z.toFixed(2)])),stones:stones.length,plants:sitePlants.length,ms:performance.now()-siteStart};
+  style.cover.value.userData.stoneSites={linked:linked.map(l=>({stones:l.stones.map(r=>[...r.position_m.map(v=>+v.toFixed(1)),+r.scale[0].toFixed(2)]),logs:l.logs.map(r=>[...r.position_m.map(v=>+v.toFixed(1)),+r.yaw_deg.toFixed(0)])})),sites:sites.map(s=>[s.x,s.y,+s.score.toFixed(2)]),seeps:seeps.map(s=>[s.x,s.y,+s.score.toFixed(2)]),screes:screes.map(s=>[s.x,s.y]),deadfalls:deadfalls.map(s=>[s.x,s.y]),solids:stones.filter(r=>!r.scree&&!r.hold).map(r=>({kind:r.deadfall?'log':'boulder',at:r.position_m.slice(0,2),yaw_deg:r.yaw_deg})),deadfallLogs:logs.filter(l=>l.asset.endsWith('fallen_redwood.glb')).map(l=>[...l.position_m.map(v=>+v.toFixed(2)),+l.yaw_deg.toFixed(1),+l.scale[0].toFixed(2)]),outcrops:outcrops.map(s=>[s.x,s.y]),taluses:taluses.map(s=>[s.x,s.y]),mountainPlants:mountainPlants.stats,runs:runs.map(r=>r.map(b=>[...b.position_m.map(v=>+v.toFixed(1)),+b.scale[0].toFixed(2)])),routes:routes.map(r=>({foot:r.path[0].map(v=>+v.toFixed(1)),top:r.path.at(-1).map(v=>+v.toFixed(1)),rise:+r.rise.toFixed(0),holds:r.holds.map(h=>[+h.x.toFixed(2),+h.y.toFixed(2),+h.z.toFixed(2)])})),rills:rills.map(l=>l.filter((_,i)=>i%6===0||i===l.length-1).map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.z.toFixed(2)])),stones:stones.length,plants:sitePlants.length,ms:performance.now()-siteStart};
   const meadow = buildGrassCanopy(grassCover,ground,{samples:Math.min(4,renderer.capabilities.maxSamples),batchTiles:6});
   scene.add(meadow.group);
   const closeMeadow = buildCloseMeadow(grassCover,ground,{flowerMix:stampData.density.flower_colour_mix});scene.add(closeMeadow.mesh);
@@ -705,6 +711,7 @@ export async function main() {
     if(name!=='impact'){const ahead=[s.x+Math.cos(heading),s.y+Math.sin(heading)];
       plant=play.clippings(from,heading,{grass:coverAmount(grassCover,...ahead),fern:forestFloor.coverAt(ahead[0],ahead[1],s.z)},name!=='swish')>0;}
     neighbours?.whacked({kinds:hits.map(id=>play.props.find(p=>p.live.id===id)?.live.kind),plant});}};
+  const ropeCues=createRopeCues();
   const foleyEvents=createFoleyEvents(name=>soundscape.cue(name));
   // Tag, voiced: the cat's own call (the accepted Meow Cat #2 recording, varied per moment), his breath, and a soft signal.
   // The spotlight's second opening, to the cat playing tag.
@@ -785,7 +792,7 @@ export async function main() {
   }
   let foleySpeed=0;
   function updateFoley(dt){
-    const s=navigation.state;if(organoid.active||!s||navigation.mode==='orbit'){foleyEvents.reset();foleySpeed=0;return;}
+    const s=navigation.state;for(const name of ropeCues(navigation.mode==='walk'?s:null))soundscape.cue(name);if(organoid.active||!s||navigation.mode==='orbit'){foleyEvents.reset();foleySpeed=0;return;}
     const action=character.bodyAction,clip=action?.getClip();
     foleyEvents.update({mode:navigation.mode,activity:s.mode,x:s.x,y:s.y,z:s.z,speed:s.speed??0,
       grounded:!!s.grounded,swimPhase:s.swimPhase,turnRate:s.turnRate,accel:dt>0?((s.speed??0)-foleySpeed)/dt:0,

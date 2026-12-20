@@ -1,5 +1,5 @@
 /** The rope lines as a player meets them: real W and Space presses, no puppet input. ROPE_LINES=0,1 picks lines (default all). Same environment
- * as puppet.cjs. CLIP=1 also joins the player's view into swing-<line>.mp4 (ffmpeg). Writes output/puppet/natural/swing-*.jpg (the player's view and a side view) and swing.json; exits 1 unless every line is crossed. */
+ * as puppet.cjs. CLIP=1 also joins the player's view into swing-<line>.mp4 (ffmpeg), with the rope's own sounds under it at the level the game plays them (nothing else of the soundscape). Writes output/puppet/natural/swing-*.jpg (the player's view and a side view) and swing.json; exits 1 unless every line is crossed. */
 const fs=require('fs'),{execFileSync}=require('child_process'),{chromium}=require('playwright'),out='output/puppet/natural';
 (async()=>{
   fs.mkdirSync(out,{recursive:true});const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-angle=metal','--enable-gpu']});
@@ -7,6 +7,8 @@ const fs=require('fs'),{execFileSync}=require('child_process'),{chromium}=requir
   await page.goto((process.env.TUMBLER_REVIEW_URL||'http://127.0.0.1:8170')+'/client/web/scene.html');
   await page.waitForFunction(()=>window.tumbler&&document.body.classList.contains('ready'),null,{timeout:240000});
   const lines=await page.evaluate(()=>{const m=new Map();for(const r of tumbler.ropeSwings.ropes){const k=r.id.split('.')[0];if(!m.has(k))m.set(k,[]);m.get(k).push(r);}return [...m.entries()];}),report=[];
+  // Rope sounds, for a clip: none on a version from before they were made.
+  if(process.env.CLIP)await page.evaluate(async()=>{const m=await import('./src3d/rope-swings.js');window.makeCues=m.createRopeCues??(()=>()=>[]);});
   console.log('lines',lines.length,'ropes',lines.map(l=>l[1].length).join(' '));
   for(const [id,ropes] of process.env.ROPE_LINES?process.env.ROPE_LINES.split(',').map(k=>lines.find(l=>l[0]===k)):lines){
     const a=ropes[0],b=ropes[1],h=a.run?Math.atan2(a.run[1],a.run[0]):Math.atan2(b.y-a.y,b.x-a.x);
@@ -17,7 +19,7 @@ const fs=require('fs'),{execFileSync}=require('child_process'),{chromium}=requir
       const paw=t.camera.position.clone(),grip=s=>{for(const n of ['forearm.L','forearm.R']){let bone=null,near=3;t.scene.traverse(o=>{if(o.name!==n&&o.name!==n.replace('.',''))return;o.getWorldPosition(paw);const l=Math.hypot(paw.x-s.x,paw.y-s.z-1,paw.z+s.y);if(l<near){near=l;bone=o;}});
         if(!bone)continue;bone.localToWorld(paw.set(0,.2,0));const k=s.ropeDir,v=[paw.x-s.hand[0],-paw.z-s.hand[1],paw.y-s.hand[2]],m=v[0]*k[0]+v[1]*k[1]+v[2]*k[2];pk.grip=Math.max(pk.grip??0,Math.hypot(v[0]-k[0]*m,v[1]-k[1]*m,v[2]-k[2]*m));}};
       t.navigation.puppet=s=>{pk.s=s;const e=t.camera.position;
-        if(clip&&!pk.over&&(pk.going||=s.speed>1)){const at=performance.now()/1000;queueMicrotask(()=>(pk.film??=[]).push([at,canvas.toDataURL('image/jpeg',.85)]));}
+        if(clip&&!pk.over&&(pk.going||=s.speed>1)){const at=performance.now()/1000;queueMicrotask(()=>(pk.film??=[]).push([at,canvas.toDataURL('image/jpeg',.85)]));for(const n of (pk.cues??=window.makeCues())(s))(pk.heard??=[]).push([at,n]);}
         if(s.mode==='swing'){if(pk.held.at(-1)!==s.rope.id)pk.held.push(s.rope.id);pk.near=Math.min(pk.near,Math.hypot(e.x-s.x,e.y-s.z-1,e.z+s.y));
           queueMicrotask(()=>{const q=t.navigation.state;if(q?.mode==='swing'&&!q.fly&&q.swingTime>.15)grip(q);});
           if(pk.n++%7===3&&shots&&pk.shots.length<10)queueMicrotask(()=>{const chase=canvas.toDataURL('image/jpeg',.85),f=s.heading;side.copy(t.camera);side.position.set(s.x+Math.sin(f)*3.2,s.z+1.2,-(s.y-Math.cos(f)*3.2));side.lookAt(s.x,s.z+1.2,-s.y);side.updateMatrixWorld();t.renderer.render(t.scene,side);pk.shots.push([chase,canvas.toDataURL('image/jpeg',.85)]);});}
@@ -45,7 +47,12 @@ const fs=require('fs'),{execFileSync}=require('child_process'),{chromium}=requir
     const end=await page.evaluate(({l,a,h})=>({past:+((pk.s.x-l.x)*Math.cos(h)+(pk.s.y-l.y)*Math.sin(h)).toFixed(1),z:+(pk.s.z-tumbler.ground.height(a.x-Math.cos(h)*6,a.y-Math.sin(h)*6)).toFixed(1),feet:pk.s.balance?.phase}),{l:ropes.at(-1),a,h});for(const k of down)await page.keyboard.up(k);
     if(process.env.CLIP){await page.waitForTimeout(500);const film=await page.evaluate(()=>{pk.over=true;return pk.film;}),dir=`${out}/swing-${id}.frames`;fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir);let list='';
       film.forEach(([t,u],i)=>{fs.writeFileSync(`${dir}/${i}.jpg`,Buffer.from(u.split(',')[1],'base64'));list+=`file '${i}.jpg'\nduration ${((film[i+1]?.[0]??t+.3)-t).toFixed(4)}\n`;});fs.writeFileSync(`${dir}/list.txt`,list);
-      execFileSync('ffmpeg',['-y','-loglevel','error','-f','concat','-i',`${dir}/list.txt`,'-vf','fps=30,format=yuv420p','-c:v','libx264','-crf','28','-movflags','+faststart',`${out}/swing-${id}.mp4`]);fs.rmSync(dir,{recursive:true});
+      execFileSync('ffmpeg',['-y','-loglevel','error','-f','concat','-i',`${dir}/list.txt`,'-vf','fps=30,format=yuv420p','-c:v','libx264','-crf','28','-movflags','+faststart',`${dir}/silent.mp4`]);
+      const heard=await page.evaluate(()=>pk.heard??[]),names=[...new Set(heard.map(h=>h[1]))],clip=`${out}/swing-${id}.mp4`;
+      for(const n of names){const pcm=await page.evaluate(async n=>{const {createCuePlayer}=await import('./src3d/audio.js'),c=new OfflineAudioContext(1,44100,44100);createCuePlayer(c)(n);return [...(await c.startRendering()).getChannelData(0)];},n);fs.writeFileSync(`${dir}/${n}.f32`,Buffer.from(new Float32Array(pcm).buffer));}
+      if(heard.length)execFileSync('ffmpeg',['-y','-loglevel','error','-i',`${dir}/silent.mp4`,...heard.flatMap(h=>['-f','f32le','-ar','44100','-ac','1','-i',`${dir}/${h[1]}.f32`]),'-filter_complex',heard.map((h,i)=>`[${i+1}]adelay=${Math.round((h[0]-film[0][0])*1000)}[s${i}];`).join('')+heard.map((h,i)=>`[s${i}]`).join('')+`amix=inputs=${heard.length}:normalize=0,apad[a]`,'-map','0:v','-map','[a]','-c:v','copy','-c:a','aac','-shortest','-movflags','+faststart',clip]);
+      else fs.copyFileSync(`${dir}/silent.mp4`,clip);
+      console.log('sounds',heard.map(h=>`${h[1]} ${(h[0]-film[0][0]).toFixed(1)}s`).join(', ')||'none');fs.rmSync(dir,{recursive:true});
       console.log('clip',id,film.length,'frames',(film.at(-1)[0]-film[0][0]).toFixed(1)+' s');}
     const r=await page.evaluate(()=>({held:pk.held,camera:+pk.near.toFixed(1),grip:+(pk.grip??9).toFixed(2),shots:pk.shots}));
     r.shots.forEach(([c,s],i)=>{for(const [v,u] of [['chase',c],['side',s]])fs.writeFileSync(`${out}/swing-${id}-${i}-${v}.jpg`,Buffer.from(u.split(',')[1],'base64'));});delete r.shots;

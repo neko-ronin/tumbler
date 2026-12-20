@@ -1,3 +1,18 @@
+# Linked routes and clearer ropes — web v0.23.0, 2026-12-19
+
+**Two linked routes** (`LINKED_ROUTES` in `client/web/src3d/climb-routes.js`). The high line: the 105 m climb, over the stones at its top, across
+the meadow, along the gorge rim, over the gorge by rope and out along the far bank. The short cliff: the 29 m climb, then the stones behind it.
+Boulders, two fallen trunks and small cairns mark the open ground between; there are no signs.
+
+**Ropes.** He looks up at a rope he is running at and reaches for it as he jumps. It jerks when he takes it, and there are sounds for the grab,
+the creak of the swing and letting go.
+
+**Fixed:** he could be stuck on a boulder, against its flank or in a gap beside it, unable to run or jump away; a jump pressed early on a swing, toward a higher rope, dropped
+him; and after crossing the gorge he could be left hanging on the leaning tree's roots.
+
+Record: `docs/reviews/natural-ground-2026-12-15/README.md`, round 23. Checks: `node --test shared/tests/swing.test.mjs
+client/web/tests/natural-ground.test.mjs`, and `sweep-routes.cjs`, `sweep-swing.cjs` and `review-route.cjs` in `client/web/tools`.
+
 # The Ghost Run and the safe trails — web v0.22.0, 2026-12-19
 
 **Trails are the safe way through.** The player and the cats cannot slip, trip or roll while on a trail's tread, and

@@ -7,9 +7,10 @@
  *   - A jump with the stick pointed at another rope within fly_m flies him to it and his hands land on it. Any other
  *     jump lets go: on along the swing (carry), and up (kick_mps). The tuck just drops. Feet on the ground let go, too.
  * A rope he just left cannot take him again for cooldown_s; another can at once, so ropes in a line are swung one to the next.
+ * A press while the rope he points at is still too high to reach is kept for early_s as he rises, and he goes once it is in reach.
  * Tuning: player.json walk.swing over these. */
 import {busy} from './wall.js';
-const defaults={grab_m:1.2,hands_m:1.3,min_up_m:1.6,knot_m:.3,slide_mps:3,toward_m:9,pump_mps2:11,steer_mps2:7,drag:.12,max_deg:62,carry:1.12,kick_mps:10.5,cooldown_s:.7,fly_m:14,fly_mps:13,catch_mps:11};
+const defaults={grab_m:1.2,hands_m:1.3,min_up_m:1.6,knot_m:.3,slide_mps:3,toward_m:9,pump_mps2:11,steer_mps2:7,drag:.12,max_deg:62,carry:1.12,kick_mps:10.5,cooldown_s:.7,early_s:.35,fly_m:14,fly_mps:13,catch_mps:11};
 // How near the stick must point at a rope: 50 degrees, since keys give only eight ways and the camera trails behind.
 const AIM=Math.cos(50*Math.PI/180);
 const rules=config=>({...defaults,...config.swing});
@@ -20,6 +21,18 @@ export function towardRope(state,input,config,world){
   const m=Math.hypot(input.x??0,input.y??0);if(m<.4)return input;
   const c=rules(config),ahead=world.ropes(state.x,state.y,c.toward_m).some(r=>{const dx=r.x-state.x,dy=r.y-state.y;return !(r.id===state.lastRope&&state.ropeCooldown>0)&&(dx*input.x+dy*input.y)/m>.9*Math.hypot(dx,dy);});
   return ahead?{...input,jump:true}:input;
+}
+
+/** The nearest rope he is heading for, {rope, far}, or null: what he looks up at, and reaches for once he jumps. */
+export function ropeAhead(state,ropes,reach=9){
+  if(!ropes||busy(state)||!((state.speed??0)>2))return null;
+  const ex=Math.cos(state.heading),ey=Math.sin(state.heading);let best=null;
+  for(const rope of ropes(state.x,state.y,reach)){
+    const dx=rope.x-state.x,dy=rope.y-state.y,far=Math.hypot(dx,dy);
+    if(rope.id===state.lastRope&&state.ropeCooldown>0||far>1&&(dx*ex+dy*ey)/far<.9)continue;
+    if(!best||far<best.far)best={rope,far};
+  }
+  return best;
 }
 
 /** After walk.js's step in the air: the rope he catches, as a swinging state, or null. */
@@ -47,24 +60,26 @@ function pose(s,c){
   return {...s,x:s.hand[0]+d[0]*c.hands_m,y:s.hand[1]+d[1]*c.hands_m,z:s.hand[2]+d[2]*c.hands_m,ropeDir:d,vx:v[0],vy:v[1],vz:v[2],speed:Math.hypot(...v)};
 }
 function letGo(s,v,c,fields={}){
-  const {mode,rope,ropeLength,hand,handV,ropeDir,swingTime,fly,flyTime,...rest}=s,speed=Math.hypot(v[0],v[1]);
+  const {mode,rope,ropeLength,hand,handV,ropeDir,swingTime,swingPress,fly,flyTime,...rest}=s,speed=Math.hypot(v[0],v[1]);
   // He straightens up as he lets go: his hands stay where they are, and his feet come under them.
   return {...rest,x:hand[0],y:hand[1],z:hand[2]-c.hands_m,grounded:false,jumpPhase:'airborne',jumpStyle:'leap',jumpTier:1,jumpTime:0,jumpProgress:0,jumpBuffer:0,jumpVz:Math.max(v[2],1),vx:v[0],vy:v[1],vz:v[2],speed,
     heading:speed>1?Math.atan2(v[1],v[0]):s.heading,lastRope:rope.id,ropeCooldown:c.cooldown_s,...fields};
 }
 
-/** The flight to the rope he points at: an arc for his hands, clear of everything, or null. */
+/** The flight to the rope he points at: an arc for his hands, clear of everything; 'early' if one is only too high as yet; or null. */
 function flyTo(s,input,config,world,c,g){
   const m=Math.hypot(input.x??0,input.y??0);if(m<.4)return null;
   const dx=input.x/m,dy=input.y/m,h=s.hand,v=s.handV;if(v[0]*dx+v[1]*dy<-5)return null;  // well into the swing away from it; a press just past the top still counts
   const picks=world.ropes(h[0],h[1],c.fly_m).filter(q=>q.id!==s.rope.id).map(q=>{const far=Math.hypot(q.x-h[0],q.y-h[1]);return {q,far,aim:((q.x-h[0])*dx+(q.y-h[1])*dy)/(far||1)};}).filter(q=>q.far>2&&q.aim>AIM).sort((a,b)=>b.aim-b.far*.03-a.aim+a.far*.03);
+  let early=null;
   for(const {q,far} of picks){
     const to=[q.x,q.y,q.z-Math.max(c.min_up_m,Math.min(q.len-.3,q.len*.75))],time=Math.max(.45,Math.min(1.1,far/c.fly_mps)),up=(to[2]-h[2])/time+g*time/2;
     const at=t=>[h[0]+(to[0]-h[0])*t/time,h[1]+(to[1]-h[1])*t/time,h[2]+up*t-g*t*t/2-c.hands_m];let clear=up<19;
     for(let k=0;k<8&&clear;k++){const a=at(time*k/8),b=at(time*(k+1)/8);clear=b[2]>(world.height(b[0],b[1])??-Infinity)+.1&&![.35,.9,1.5].some(e=>world.hitTest?.([a[0],a[1],a[2]+e],[b[0],b[1],b[2]+e],config.radius_m));}
-    if(clear)return {...s,fly:{rope:q,from:[...h],to,time,up},flyTime:0,heading:Math.atan2(to[1]-h[1],to[0]-h[0]),jumpCount:(s.jumpCount??0)+1,ropeDir:[0,0,-1]};
+    if(up>=19)early='early';
+    if(clear)return {...s,swingPress:0,fly:{rope:q,from:[...h],to,time,up},flyTime:0,heading:Math.atan2(to[1]-h[1],to[0]-h[0]),jumpCount:(s.jumpCount??0)+1,ropeDir:[0,0,-1]};
   }
-  return null;
+  return early;
 }
 function stepFly(s,dt,c,g){
   const f=s.fly,t=Math.min(f.time,s.flyTime+dt),vx=(f.to[0]-f.from[0])/f.time,vy=(f.to[1]-f.from[1])/f.time,vz=f.up-g*t;
@@ -80,7 +95,11 @@ export function stepSwing(state,input,dt,config,world){
   if(!(dt>0))return s;
   if(s.fly)return stepFly(s,dt,c,g);
   const v=s.handV;
-  if(edge)return flyTo(s,input,config,world,c,g)?? letGo(s,[v[0]*c.carry,v[1]*c.carry,Math.max(0,v[2])*.5+c.kick_mps],c,{jumpCount:(s.jumpCount??0)+1});
+  if(edge)s.swingPress=c.early_s;
+  if(s.swingPress>0){
+    const to=flyTo(s,input,config,world,c,g);if(to&&to!=='early')return to;
+    s.swingPress-=dt;if(to!=='early'||!(v[2]>0)||!(s.swingPress>0))return letGo(s,[v[0]*c.carry,v[1]*c.carry,Math.max(0,v[2])*.5+c.kick_mps],c,{jumpCount:(s.jumpCount??0)+1});
+  }
   if(input.tuck||input.slide)return letGo(s,v,c);
   // Caught close under the knot, he slides down to where there is rope to swing on.
   if(s.ropeLength<c.min_up_m)s.ropeLength=Math.min(c.min_up_m,s.rope.len-.2,s.ropeLength+c.slide_mps*dt);

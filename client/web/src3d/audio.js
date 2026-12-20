@@ -226,7 +226,7 @@ export function createCuePlayer(context,destination=context.destination,chargeBu
   const foley=createFoleyPlayer(context,destination),blade=createBladeResonance(context,destination);
   const hiss=context.createBuffer(1,context.sampleRate,context.sampleRate),white=hiss.getChannelData(0);
   for(let i=0;i<white.length;i++)white[i]=Math.random()*2-1;
-  const retained=new Set(['orb_reach','orb_view','orb_call','orb_end','tag_it','tag_free','latch','eject','slide','lock','hum','swish','swish_heavy','spin','ring','flick','charge']);
+  const retained=new Set(['orb_reach','orb_view','orb_call','orb_end','tag_it','tag_free','latch','eject','slide','lock','hum','swish','swish_heavy','spin','ring','flick','charge','rope_grab','rope_creak','rope_go']);
   let charges=0;
   return function cue(name,step=0){
     if(name==='charge'&&chargeBuffer){
@@ -303,6 +303,10 @@ export function createCuePlayer(context,destination=context.destination,chargeBu
     // The game of tag (tag-presentation.js): a soft wooden pair, falling when he is it, rising when he passes it on.
     else if(name==='tag_it'){ring(.22,660,.12,'triangle');ring(.32,495,.12,'triangle',null,.11);}
     else if(name==='tag_free'){ring(.22,495,.11,'triangle');ring(.34,742,.11,'triangle',null,.1);}
+    // A rope swing (rope-swings.js): paws slap onto hemp and the limb takes his weight; fibres creak, slipping and catching; air as he goes.
+    else if(name==='rope_grab'){burst(.07,'bandpass',1500,1.1,.5,700,.003);burst(.2,'bandpass',3400,.8,.16,1500,.03,.03);ring(.16,120,.3,'sine',70,.015);}
+    else if(name==='rope_creak'){const f=250+Math.random()*90;for(let i=0;i<7;i++)burst(.06,'bandpass',f*(1+.07*i),5,3.2*(1-Math.abs(i-3)/5),null,.008,i*(.034+.012*Math.random()));}
+    else if(name==='rope_go')burst(.34,'bandpass',900,1.1,.26,2100,.1);
     else if(name==='pop'){burst(.04,'highpass',3000,.7,.3);ring(.08,600,.4,'sine',1500);}
 
   }

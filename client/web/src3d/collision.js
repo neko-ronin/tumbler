@@ -90,7 +90,7 @@ export function buildWorldCollision(placement,assets,treePlan=null,branchData=nu
     const kind=i.kind==='blimp'?'generator':i.kind==='boulder'||i.kind==='log'?i.kind:'structure';
     if(scale.every(v=>v===scale[0])){
       const matrix=SCENE_TO_CORE.clone().multiply(instanceMatrix(i.position_m,i.yaw_deg,i.scale)).elements;
-      shapes.push(meshShape({id:id('mesh'),asset:entry.mesh,kind,matrix,walkable:entry.walkable}));
+      shapes.push(meshShape({id:id('mesh'),asset:entry.mesh,kind,matrix,walkable:entry.walkable}));if(i.leaning)shapes.at(-1).leaning=true;
       if(entry.edges?.length&&kind!=='generator'){const m=matrix,at=(e,k)=>[0,1,2].map(a=>m[a]*e[k]+m[4+a]*e[k+1]+m[8+a]*e[k+2]+m[12+a]);
         for(let k=0;k<entry.edges.length;k+=6)grindLines.push({kind:'edge',id:id('edge'+k/6),points:[at(entry.edges,k),at(entry.edges,k+3)]});}
       const stair=stairData?.assets?.[i.asset.split('/').pop()];

@@ -190,7 +190,7 @@ export function outcropSite(site,height){
 /** A test for "is (x, y) under a fallen trunk": a capsule along each deadfall log's own axis (the model runs along
  * +x from its root plate; yaw turns +x to (cos, sin) in world east/north), so grass and ferns step aside for it. */
 export function logClearing(logs){
-  const caps=logs.map(l=>{const s=l.scale[0],a=l.yaw_deg*Math.PI/180,tree=l.asset.endsWith('fallen_redwood.glb'),len=l.pitch_deg?3:(tree?22.5:5.6)*s,r=(tree?1.4:.32)*s+.15;
+  const caps=logs.map(l=>{const s=l.scale[0],a=l.yaw_deg*Math.PI/180,tree=l.asset.endsWith('fallen_redwood.glb'),len=l.leaning?3:(tree?22.5:5.6)*s,r=(tree?1.4:.32)*s+.15;
     return {x:l.position_m[0],y:l.position_m[1],dx:Math.cos(a),dy:Math.sin(a),len,r};});
   return (x,y)=>caps.some(c=>{const t=Math.min(c.len,Math.max(0,(x-c.x)*c.dx+(y-c.y)*c.dy));return Math.hypot(x-c.x-c.dx*t,y-c.y-c.dy*t)<c.r;});
 }

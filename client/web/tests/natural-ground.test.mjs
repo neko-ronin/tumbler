@@ -415,3 +415,49 @@ test('the gorge: two leaning trees whose solid shape is where they are drawn, fo
     assert.ok(!hit([c[0],c[1],c[2]-2],[c[0],c[1],c[2]-2.4],.1),'open air under it');
   }
 });
+
+test('a rope sounds once when he takes it, at the bottom of each swing, and once when he goes, flying on or not',async()=>{
+  const {createRopeCues}=await import('../src3d/rope-swings.js'),cues=createRopeCues(),on=(id,vz,speed=6,fly)=>cues({mode:'swing',rope:{id},handV:[5,0,vz],speed,fly});
+  assert.deepEqual(cues({}),[]);assert.deepEqual(on('a',-2),['rope_grab']);assert.deepEqual(on('a',-1),[]);assert.deepEqual(on('a',1),['rope_creak']);assert.deepEqual(on('a',2),[]);
+  assert.deepEqual(on('a',2,6,{}),['rope_go']);assert.deepEqual(on('a',2,6,{}),[]);assert.deepEqual(on('b',0),['rope_grab']);
+  assert.deepEqual(cues({}),['rope_go']);assert.deepEqual(cues(null),[]);
+});
+
+test('a linked leg: something to run over every few strides, low enough for it, off what is closed, the same each time, its trunk along the slope',async()=>{
+  const {linkStones,LINKED_ROUTES}=await import('../src3d/climb-routes.js');
+  const slope=(x,y)=>.2*x,path=[[0,0],[0,200]],shut=(x,y)=>!(Math.abs(y-100)<8),a=linkStones(path,slope,shut),big=a.stones.filter(r=>r.scale[0]>1.5);
+  assert.deepEqual(a,linkStones(path,slope,shut));assert.ok(big.length>=9,`${big.length} of them`);
+  for(const r of big){assert.ok(Math.abs(r.position_m[0])<2.5&&r.scale[0]<3.4);assert.ok(Math.abs(r.position_m[1]-100)>=8);}
+  assert.equal(a.logs.length,1);const l=a.logs[0],c=Math.cos(l.yaw_deg*Math.PI/180);assert.ok(Math.abs(Math.tan(l.pitch_deg*Math.PI/180)-.2*c)<.01);
+  const along=-l.position_m[0]/c;assert.ok(along>3.5&&along<7.5,'the way crosses bare trunk, between the root plate and the first limb');
+  for(const r of LINKED_ROUTES)for(const leg of r.legs)for(const p of [leg[0],leg.at(-1)])assert.ok(r.way.concat([r.climb]).some(q=>q!=='ropes'&&Math.hypot(q[0]-p[0],q[1]-p[1])<6),'each leg lies on the way');
+});
+test('standing on a ledge with rock too steep to walk on two sides, he can still jump',async()=>{
+  const {readFileSync}=await import('node:fs'),{stepWalk}=await import('../../../shared/activities/walk.js');
+  const cfg=JSON.parse(readFileSync(new URL('../../../shared/characters/player.json',import.meta.url))).walk;
+  const hitTest=Object.assign(()=>null,{floor:(x,y)=>x>.1||y>.1?.65:0});
+  let s={x:0,y:0,z:0,groundZ:0,heading:0,speed:0,grounded:true};
+  for(let i=0;i<12;i++)s=stepWalk(s,{x:0,y:0,jump:i>=2&&i<6},1/60,cfg,()=>-.45,hitTest);
+  assert.ok(!s.grounded&&s.z>.3,'he is in the air');
+});
+test('set down a little inside a boulder\'s flank, where no push clears him, he can still walk out',async()=>{
+  const {readFileSync}=await import('node:fs'),{stepWalk}=await import('../../../shared/activities/walk.js'),{buildWorldCollision}=await import('../src3d/collision.js'),{parseGLB}=await import('../src3d/glb.js');
+  const read=p=>readFileSync(new URL('../../../'+p,import.meta.url)),asset='waterside/river_rock.glb',cfg=JSON.parse(read('shared/characters/player.json')).walk,r=cfg.radius_m;
+  const hitTest=buildWorldCollision({instances:[{id:'b',kind:'boulder',asset,position_m:[0,0,-.264],yaw_deg:0,scale:[2.2,2.2,2.2]}]},{[asset]:parseGLB(Uint8Array.from(read('shared/geometry/'+asset)).buffer)});
+  for(const [x,y] of [[-1.7,-.4],[-1.7,-.2],[-1.6,-.6]]){
+    assert.ok(hitTest.pushOut([r,.9,1.5].map(h=>[x,y,h]),r,{horizontal:true})?.stuck,'no push clears him');
+    const out=[0,1,2,3,4,5,6,7].map(k=>{let s={x,y,z:0,groundZ:0,heading:0,speed:0,grounded:true};for(let i=0;i<40;i++)s=stepWalk(s,{x:Math.cos(k*Math.PI/4),y:Math.sin(k*Math.PI/4),run_amount:1},1/30,cfg,()=>0,hitTest);return Math.hypot(s.x-x,s.y-y);});
+    assert.ok(Math.max(...out)>1,`out from ${x}, ${y}`);
+  }
+});
+test('from the very rim of a boulder, the rock rising beside him, he can still jump off it',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {stepMoves}=await import('../../../shared/activities/moves.js'),{buildWorldCollision}=await import('../src3d/collision.js'),{parseGLB}=await import('../src3d/glb.js');
+  const read=p=>readFileSync(new URL('../../../'+p,import.meta.url)),asset='waterside/river_rock.glb',cfg=JSON.parse(read('shared/characters/player.json')).walk,g=x=>.28*x;
+  for(const [size,yaw_deg,x,y] of [[2.82,45,-.4,1.6],[3.2,45,-1.6,-1.6],[2.82,270,-1.6,.4]]){
+    const hitTest=buildWorldCollision({instances:[{id:'b',kind:'boulder',asset,position_m:[0,0,-.12*size],yaw_deg,scale:[size,size,size]}]},{[asset]:parseGLB(Uint8Array.from(read('shared/geometry/'+asset)).buffer)});
+    const z=hitTest.floor(x,y,9,0);let s={x,y,z,groundZ:z,heading:Math.PI,speed:0,grounded:true};
+    for(let i=0;i<70;i++)s=stepMoves(s,{x:-1,y:0,stick:[0,1],run:false,run_amount:1,jump:i>=5&&i<9},1/30,cfg,{height:g,floorHeight:g,hitTest,waterAt:()=>null});
+    assert.ok(s.grounded&&s.z<z-.5&&s.x<x-2,`off it from ${x}, ${y}`);
+  }
+});
