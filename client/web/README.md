@@ -1,3 +1,7 @@
+# Tumbling paws stay out of the ground — web v0.25.1, 2026-12-21
+
+A fix: in some tumbles down a slope a paw sank up to 12 cm into the ground; pushed out of it, a limb now rests on the ground at its bone's length from the joint. The S0 tumbling test no longer fails at random.
+
 # The first festival — web v0.25.0, 2026-12-20
 
 The Christmas festival by the lake opens with a card and a look round, then an evening among the guests: carols, Christmas-film foley in the quiet moments, and party moments where guests sing, toast, chase and cheer, hopping and swaying as they do. They talk about what you did, and the festival remembers it in your save. Leave by the gate (E) or Exit festival on the map. Every cat wears the new fur, and far cats cost less. Record: `docs/reviews/festival-arena-2026-12-20/README.md`.
