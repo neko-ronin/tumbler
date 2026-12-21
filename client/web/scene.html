@@ -129,6 +129,7 @@
     .journal { width:min(940px,100%);position:relative;padding:12px 34px 22px;border-left:1px solid #a9947040; }
     .journal::before { content:'';position:absolute;inset:0 auto 0 5px;border-left:1px solid #a9947028; }
     .journal-meta { display:flex;justify-content:space-between;gap:20px;font:10px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.2em;color:#8b826e; }
+    #loading-version { text-transform:none;white-space:nowrap; }
     .journal h2 { margin:28px 0 0;font:normal clamp(42px,7vw,64px)/1.05 Georgia,serif;letter-spacing:.08em;color:#4c5648; }
     .journal-subtitle { margin:10px 0 0;font:italic 17px Georgia,serif;color:#8a806b; }
     .journal-art { width:100%;aspect-ratio:1334 / 490;display:block;margin:8px 0 0;position:relative;overflow:hidden;
@@ -372,7 +373,7 @@
 <body data-loading="loading" data-ui="hidden">
   <section id="loading-screen" aria-labelledby="loading-title">
     <div class="journal">
-      <div class="journal-meta"><span>Field journal / Tumbler</span><span>Notes from the high country</span></div>
+      <div class="journal-meta"><span>Field journal / Tumbler <span id="loading-version"></span></span><span>Notes from the high country</span></div>
       <h2 id="loading-title">Tumbler</h2>
       <p class="journal-subtitle">A quieter place, just over the ridge.</p>
             <div class="journal-art" role="img" aria-label="A hand-drawn alpine field journal: snowy ridges, redwoods, a meadow home, a river and a small airship.">

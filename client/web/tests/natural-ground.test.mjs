@@ -461,3 +461,50 @@ test('from the very rim of a boulder, the rock rising beside him, he can still j
     assert.ok(s.grounded&&s.z<z-.5&&s.x<x-2,`off it from ${x}, ${y}`);
   }
 });
+
+test('along a fallen trunk his steps keep to its back, walking or running, level or on a slope; turned off its line he leaves it',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parseGLB}=await import('../src3d/glb.js');
+  const {buildWorldCollision}=await import('../src3d/collision.js');
+  const {stepMoves}=await import('../../../shared/activities/moves.js');
+  const walk=JSON.parse(readFileSync(new URL('../../../shared/characters/player.json',import.meta.url))).walk,asset='deadfall/fallen_redwood.glb',s=.95,height=()=>-6;
+  const glb={[asset]:parseGLB(Uint8Array.from(readFileSync(new URL('../../../shared/geometry/'+asset,import.meta.url))).buffer)};
+  const go=(pitch_deg,{aim,y0=0,run_amount=1,config=walk,yaw_deg=40})=>{
+    const hitTest=buildWorldCollision({instances:[{id:'l',kind:'log',asset,position_m:[30,-20,0],yaw_deg,pitch_deg,scale:[s,s,s]}]},glb),world={height,floorHeight:height,waterAt:()=>null,hitTest};
+    const a=yaw_deg*Math.PI/180,at=(d,o)=>[30+Math.cos(a)*d-Math.sin(a)*o,-20+Math.sin(a)*d+Math.cos(a)*o],[x,y]=at(3,y0),h=a+aim*Math.PI/180;let p={x,y,z:hitTest.floor(x,y,9,-6),speed:0,heading:h,grounded:true,jumpPhase:'grounded'},d=0;
+    for(let t=0;t<9&&d<20.5;t+=1/60){p=stepMoves(p,{x:Math.cos(h),y:Math.sin(h),stick:[0,1],run:false,run_amount},1/60,walk===config?walk:config,world);d=(p.x-30)*Math.cos(a)+(p.y+20)*Math.sin(a);if(!p.grounded||!p.deck)return {d,on:false};}
+    return {d,on:d>=20.5};};  // past the limb that stands by the line 18.5 m along
+  for(const pitch of [0,14])for(const run_amount of [1,0])for(const [aim,y0] of [[-12,.3],[0,-.3],[12,0]])assert.ok(go(pitch,{aim,y0,run_amount}).on,`pitch ${pitch} run ${run_amount} aim ${aim}`);
+  assert.ok(!go(0,{aim:12,config:{...walk,wall:{...walk.wall,log_cone:2}}}).on,'the steering is what keeps him there');
+  const off=go(0,{aim:45});assert.ok(!off.on&&off.d<8,'turned well off its line, he runs off the side');
+});
+
+test('on a tree branch ordinary running runs: the stick alone, without Shift',async()=>{
+  const {stepBranch}=await import('../../../shared/activities/branches.js'),{readFileSync}=await import('node:fs');
+  const walk=JSON.parse(readFileSync(new URL('../../../shared/characters/player.json',import.meta.url))).walk;
+  const branch={id:'b',stiffness:1,length:10,path:[[0,0,5,.3],[10,0,5,.3]],trunkBox:{}},s={mode:'branch',branch,branchDistance:2,branchLimits:{start:0,end:10},x:2,y:0,z:5.3,heading:0},world={hitTest:()=>null};
+  const pace=input=>stepBranch(s,{x:1,y:0,...input},1/60,walk,world).speed;
+  assert.ok(Math.abs(pace({run:false,run_amount:1})-walk.branches.run_mps)<.01);assert.ok(Math.abs(pace({run:false,run_amount:0})-walk.branches.walk_mps)<.01);assert.ok(pace({run:true})>walk.branches.walk_mps+1);
+});
+
+test('a fallen trunk lies where no standing tree is in its way, and not at all if there is no such way',async()=>{
+  const {deadfallSite}=await import('../src3d/moraine.js');
+  const flat=()=>0,site={x:30,y:-12},lies=open=>deadfallSite(site,flat,open).logs.find(l=>l.asset.endsWith('fallen_redwood.glb')),free=lies(()=>true),a=free.yaw_deg*Math.PI/180;
+  const tree=[30+Math.cos(a)*12,-12+Math.sin(a)*12],open=(x,y)=>Math.hypot(x-tree[0],y-tree[1])>2.5,turned=lies(open);
+  for(let d=0;d<=22;d+=.5){const b=turned.yaw_deg*Math.PI/180;assert.ok(Math.hypot(30+Math.cos(b)*d-tree[0],-12+Math.sin(b)*d-tree[1])>1.8);}
+  assert.equal(lies((x,y)=>Math.hypot(x-30,y+12)<5),undefined);
+});
+
+test('running at a trunk\'s splintered end a little off its middle, he springs up on to it: a splinter low down does not stop him first',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {parseGLB}=await import('../src3d/glb.js');
+  const {buildWorldCollision}=await import('../src3d/collision.js');
+  const {stepMoves}=await import('../../../shared/activities/moves.js');
+  const walk=JSON.parse(readFileSync(new URL('../../../shared/characters/player.json',import.meta.url))).walk,asset='deadfall/fallen_redwood.glb',height=()=>0;
+  const glb={[asset]:parseGLB(Uint8Array.from(readFileSync(new URL('../../../shared/geometry/'+asset,import.meta.url))).buffer)};
+  for(const [s,off,start] of [[.92,.2,8],[1.07,.1,8.37],[1.07,.3,9.1],[1.1,.2,9.1]]){
+    const hitTest=buildWorldCollision({instances:[{id:'l',kind:'log',asset,position_m:[0,0,-.24*s],yaw_deg:0,scale:[s,s,s]}]},glb),world={height,floorHeight:height,waterAt:()=>null,hitTest};
+    let p={x:22*s+start,y:off,z:0,heading:Math.PI,speed:0,grounded:true,jumpPhase:'grounded'},up=false;
+    for(let i=0;i<240&&!up;i++){p=stepMoves(p,{x:-1,y:0,stick:[0,1],run:false,run_amount:1},1/60,walk,world);up=!!p.deck&&p.grounded&&p.x<20*s;}
+    assert.ok(up,`size ${s}, ${off} m off the middle, from ${start} m (stopped at ${p.x.toFixed(1)})`);}
+});

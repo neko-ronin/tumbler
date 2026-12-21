@@ -1,3 +1,11 @@
+# The first festival — web v0.25.0, 2026-12-20
+
+The Christmas festival by the lake opens with a card and a look round, then an evening among the guests: carols, Christmas-film foley in the quiet moments, and party moments where guests sing, toast, chase and cheer, hopping and swaying as they do. They talk about what you did, and the festival remembers it in your save. Leave by the gate (E) or Exit festival on the map. Every cat wears the new fur, and far cats cost less. Record: `docs/reviews/festival-arena-2026-12-20/README.md`.
+
+# Running along fallen trunks — web v0.24.0, 2026-12-20
+
+Run at a fallen trunk's broken end and he springs up and runs along its back, keeping to it until he is steered well off its line or jumps. Broken limbs grow from its sides, clear of the way. Out on a tree's branch, ordinary running now runs (it took Shift before). Check: `client/web/tools/review-log-run.cjs`; record: `docs/reviews/natural-ground-2026-12-15/README.md`, round 24.
+
 # Linked routes and clearer ropes — web v0.23.0, 2026-12-19
 
 **Two linked routes** (`LINKED_ROUTES` in `client/web/src3d/climb-routes.js`). The high line: the 105 m climb, over the stones at its top, across
@@ -83,7 +91,7 @@ down. Crash at speed and everything spills, always to somewhere he can reach.
 **The cats** remember what Ronin does, pass it on, keep routines, greet a friend from further off, and hide for a game of
 hide-and-seek. The story never steers them directly: it adds a wish to their own choices (`shared/npc/influence.js`).
 
-**Winter.** Once Ume has told the news, the valley turns to snow, with ice on the lake and a festival on the south shore.
+**Winter.** Once Ume has told the news, the valley turns to snow, with ice on the lake and a festival on the south shore. Walk in and the evening begins: dusk falls, the neighbours are there, and they talk about what you have done.
 
 **Saving** is in the browser: the story, the clock, the parcels and the toys. The menu exports and imports a save, and exports a week of logs.
 
