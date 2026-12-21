@@ -305,8 +305,7 @@ test('aerial grass reaches visible distant ground and culls by the actual camera
   };
   try{
     let visible=check(new T.Vector3(0,30,-180));
-    // Inside the distant cards' 400 m reach (round 19), well past the old 210 m fade.
-    for(const point of [new T.Vector3(0,30,-300),new T.Vector3(96,30,-350),new T.Vector3(-96,30,-350)]){
+    for(const point of [new T.Vector3(0,30,-400),new T.Vector3(96,30,-500),new T.Vector3(-96,30,-500)]){
       assert.ok(frustum.containsPoint(point),'test point is actually in the view');
       assert.ok(visible.some(m=>m.name===`grass_distant_${Math.floor(point.x/48)}_${Math.floor(-point.z/48)}`),'visible ground beyond the old 210 m fade must have grass');
     }

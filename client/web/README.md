@@ -1,3 +1,7 @@
+# The meadow grass is back — web v0.25.2, 2026-12-21
+
+The grass looks as it did in v0.17.0. The new cat fur had been cutting every soft-edged blade that covered less than half a pixel, which left a bare strip in the middle distance and hard, dark clumps close by; grass now keeps its soft edges while fur is drawn. The coarse far cards also start at their old distances again. This gives back the 8–10% of GPU time on foot that the nearer cards had saved.
+
 # Tumbling paws stay out of the ground — web v0.25.1, 2026-12-21
 
 A fix: in some tumbles down a slope a paw sank up to 12 cm into the ground; pushed out of it, a limb now rests on the ground at its bone's length from the joint. The S0 tumbling test no longer fails at random.

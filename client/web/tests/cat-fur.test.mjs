@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.min.js';
 import {scatterLocks,createCatFur} from '../src3d/cat-fur.js';
+import {createFurFrame,keepCoverage,markCat} from '../src3d/cat-fur-frame.js';
 
 test('locks root on the skin, lie along it, and stay off bare places',()=>{
   const sphere=new T.SphereGeometry(.2,24,16),rest=new T.Matrix4().makeTranslation(0,1,0),bare=p=>p.z>.1;
@@ -21,4 +22,16 @@ test('locks at the outline: limbs fray in the frame instead of growing locks, an
     assert.equal(mesh.children.some(c=>c.name==='cat_fur'),!limb,`${bone.name} grows locks`);
     if(!limb){const key=mesh.children[0].material.customProgramCacheKey();assert.match(key,root===ronin?/:0\.6:/:/:1:/);}}
   fur.set('');assert.ok(ronin.children.every(b=>!('TUMBLER_FRAYED' in (b.children[0].material.defines??{}))&&!b.children[0].children.length));
+});
+test('grass keeps its soft coverage while fur is drawn, writes no fur code, and is drawn before the cats',()=>{
+  const grass=new T.MeshToonMaterial({alphaToCoverage:true}),scene=new T.Scene(),cat=new T.Mesh(new T.BufferGeometry(),new T.MeshToonMaterial());scene.fog=new T.Fog(0,1,1000);
+  keepCoverage(grass);markCat(cat);
+  assert.ok('TUMBLER_SOFT' in grass.defines);
+  assert.match(T.ShaderChunk.opaque_fragment,/ALPHA_TO_COVERAGE \) && ! defined\( TUMBLER_SOFT \)/,'the all-or-nothing cut skips it');
+  const opaque=new T.WebGLRenderTarget(1,1),frame=createFurFrame({extensions:{has:()=>true},getDrawingBufferSize:v=>v.set(2,2)},scene,new T.PerspectiveCamera(),opaque);
+  frame.begin();
+  assert.deepEqual([grass.blending,grass.blendSrc,grass.blendDst,grass.blendSrcAlpha,grass.blendDstAlpha],[T.CustomBlending,T.OneFactor,T.ZeroFactor,T.ZeroFactor,T.OneFactor],'colour replaced, alpha left alone');
+  frame.end();assert.equal(grass.blending,T.NormalBlending);
+  assert.ok(cat.renderOrder>0,'a cat behind grass writes its code only where it is seen');
+  frame.dispose();
 });
