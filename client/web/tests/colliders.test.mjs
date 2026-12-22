@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {radialProfile,trunkShape,crownShape,meshAsset,meshShape,cellKey} from '../../../shared/activities/colliders.js';
 import {createCollisionIndex,surfaceGap,knockDirection} from '../../../shared/activities/collision.js';
+import {trunkRadiusAt} from '../../../shared/activities/climb.js';
 
 // A ring of vertices of radius r at height h, in glTF local axes (x, y up, z).
 const ring=(r,h,n=12)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*2*Math.PI/n),h,r*Math.sin(i*2*Math.PI/n)]).flat();
@@ -24,7 +25,7 @@ test('the 90th percentile ignores one stray spray',()=>{
 test('trunkShape scales and places its profile',()=>{
  const s=trunkShape({id:'t',x:3,y:4,base_z:10,scale:2,profile:[[1,.5]],top_h:6});
  assert.equal(s.type,'trunk');assert.equal(s.kind,'tree');
- assert.deepEqual(s.trunk.profile,[[12,1]]);
+ assert.equal(trunkRadiusAt(s.trunk,12),1);
  assert.equal(s.trunk.top_z,22);assert.equal(s.trunk.base_z,10);assert.equal(s.trunk.x,3);assert.equal(s.trunk.y,4);
  assert.deepEqual(s.min,[2,3,10]);assert.deepEqual(s.max,[4,5,22]);
 });
@@ -32,7 +33,7 @@ test('trunkShape scales and places its profile',()=>{
 test('crownShape is soft and bounds its widest band',()=>{
  const s=crownShape({id:'c',x:0,y:0,base_z:5,scale:1,profile:[[2,4],[12,1]]});
  assert.equal(s.type,'crown');assert.equal(s.soft,true);
- assert.deepEqual(s.crown.profile,[[7,4],[17,1]]);
+ assert.deepEqual([7,12,17].map(z=>trunkRadiusAt(s.crown,z)),[4,2.5,1]);
  assert.deepEqual(s.min,[-4,-4,7]);assert.deepEqual(s.max,[4,4,17]);
 });
 

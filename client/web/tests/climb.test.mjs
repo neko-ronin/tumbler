@@ -32,7 +32,7 @@ test('trunk records describe the real taper as round trunk shapes',()=>{
   assert.ok(b.trunk.profile.length>=2&&b.trunk.profile.every(([z],i,a)=>i===0||z>a[i-1][0]),'profile rows ascend');
   assert.ok(b.trunk.x>=b.min[0]&&b.trunk.x<=b.max[0]&&b.trunk.y>=b.min[1]&&b.trunk.y<=b.max[1],'centre inside its box');
   assert.equal(b.type,'trunk','a round trunk, not a square box');
-  assert.ok(Math.abs((b.max[0]-b.min[0])/2-Math.max(...b.trunk.profile.map(([,r])=>r)))<1e-9,'bounds hold the widest bark');
+  assert.ok(Math.abs((b.max[0]-b.min[0])/2-b.trunk.scale*Math.max(...b.trunk.profile.map(([,r])=>r)))<1e-9,'bounds hold the widest bark');
  }
 });
 

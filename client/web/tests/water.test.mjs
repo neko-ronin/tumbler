@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { outlineCrossings } from '../src3d/terrain.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createWater,mediumAt,RIVER_BANK_M} from '../../../shared/activities/water.js';
@@ -168,4 +169,10 @@ test('on the real map no bank is drawn under water and walked on as dry ground',
   }
  }
  assert.equal(bad.length,0,`${bad.length} points, the first at ${bad[0]?.map(v=>v.toFixed(0))}`);
+});
+
+test('a row of outline crossings says what the even-odd rule says, point by point', () => {
+  const ring = [[0, 0], [10, 0], [10, 10], [6, 10], [6, 4], [4, 4], [4, 10], [0, 10]];  // a U: its notch is outside
+  const inside = (x, y) => outlineCrossings(ring, y).filter(at => x < at).length % 2 === 1;
+  assert.deepEqual([[2, 8], [5, 8], [8, 8], [5, 2], [-1, 5], [11, 5]].map(([x, y]) => inside(x, y)), [true, false, true, true, false, false]);
 });

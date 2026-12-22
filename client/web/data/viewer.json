@@ -131,7 +131,7 @@
     },
     {
       "path": "client/web/src3d/collision.js",
-      "sha256": "c2fada7d4134476d12c546de86d00db7d1d7d338d03addd9849baa3171742ed5"
+      "sha256": "a650e9e6c913a75cc67e11df679f497d9aafd3a9a9491b10348d2f4bfa0a6e51"
     },
     {
       "path": "client/web/src3d/controls.js",
@@ -283,11 +283,11 @@
     },
     {
       "path": "client/web/src3d/grass-canopy.js",
-      "sha256": "7be1f2bcc7740261763d2d78c59d2dbe60973e7108028cab139057260711065d"
+      "sha256": "b01385ad431cdb7311b1d60cc1e316ac272505222ce049828d0a6e16c8b31e55"
     },
     {
       "path": "client/web/src3d/groundcover.js",
-      "sha256": "f0800ec3b2bc63d0b3914f2507610d3730265dcf354c531c6797f464bffc3ab2"
+      "sha256": "d8b5a2fe8f70a8c96d856c05fad79aad55f23729f67383105c26e6f9944f167f"
     },
     {
       "path": "client/web/src3d/heights.js",
@@ -319,7 +319,7 @@
     },
     {
       "path": "client/web/src3d/main.js",
-      "sha256": "e59daff4a295f374b602afcda312337a32a29abe820f78fcc1461e42c88387ee"
+      "sha256": "5d01acb80869c8db2e021d99dc6e45f4dee947c6b6bd660a93facd2f9c76f3d3"
     },
     {
       "path": "client/web/src3d/meadow-shading.js",
@@ -427,7 +427,7 @@
     },
     {
       "path": "client/web/src3d/race-course.js",
-      "sha256": "ca07fe224355b04d2202ee2bbb78895b7ff4b3fd2918d53492cd3475b51de3cc"
+      "sha256": "ca1dbe4e7f2406cb10599a572ff9dbb67d6a920c8600172a7770ad23451fae28"
     },
     {
       "path": "client/web/src3d/redwood-rendering.js",
@@ -515,7 +515,7 @@
     },
     {
       "path": "client/web/src3d/terrain.js",
-      "sha256": "de594b8612e8524243c4f2a30ec152377ea9a452eff5ca7f8ba0140f75b657af"
+      "sha256": "30f96149faa9fb09517d23b930875c51c9ebf155981f87dafdaf26e1179e4092"
     },
     {
       "path": "client/web/src3d/toy-effects.js",
@@ -527,7 +527,7 @@
     },
     {
       "path": "client/web/src3d/tree-budget.js",
-      "sha256": "9973ca0e9277f986d83b39f52510349a204208a43fd9d72bb2cb7d781d9a95b7"
+      "sha256": "ec4f99e7d7dbb723612d8dfdbf3c9cc8246c63441a980cf35fcaadf5e4f4f3b7"
     },
     {
       "path": "client/web/src3d/tree-capture.js",
@@ -575,7 +575,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "cccb0f56384626eba353a171a495b7e81f8328c09f3fed366f0cf0e20b1c71c7"
+      "sha256": "228cc904fe0886a7176507be00b819154a059e4b350cec292f178a6a4333312c"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -651,11 +651,11 @@
     },
     {
       "path": "shared/activities/climb.js",
-      "sha256": "3b04b0db502b34a7746c57e48268ce377cd79a82ef4cb27c06bcc6e3713e9824"
+      "sha256": "e97e400b5aea6fa53e1d42a7929333c7efe3c43b52163fe31be02aff2bee3f70"
     },
     {
       "path": "shared/activities/colliders.js",
-      "sha256": "1007723aa82f83f85223d88f4402177e13bb8ea8644a5b27b02c512cd3950e39"
+      "sha256": "f57af557d2124648e90918f818dd99cfe544cebf08da4fd1709fb11e13b1571e"
     },
     {
       "path": "shared/activities/collision.js",
@@ -719,7 +719,7 @@
     },
     {
       "path": "shared/activities/parakite-dynamics.js",
-      "sha256": "52e572e881978c036833dfc323cc26a0a17370ffde79759345e099eb6c7520d1"
+      "sha256": "3b9d020a04ffba0e0d83f2f42c2db5cfa9a0d75dbf5393748e74664d2d96b262"
     },
     {
       "path": "shared/activities/parakite-follow.js",
@@ -743,7 +743,7 @@
     },
     {
       "path": "shared/activities/rotational-flight.js",
-      "sha256": "e2380f6d1c9b47f5017cedfde2ead6e79b5e2a5b4481bd028294ad0fa40752f8"
+      "sha256": "365e62e4755c6e57ecec03267fa27a4e796f699aa539c39305c6abfabf1647c7"
     },
     {
       "path": "shared/activities/salvage.js",
@@ -1500,7 +1500,7 @@
     "shared/geometry/waterside/split_rock.glb": "shared/geometry/waterside/split_rock.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "0cc19b2a",
+  "commit": "b6f53669",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

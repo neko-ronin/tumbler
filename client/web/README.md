@@ -1,3 +1,7 @@
+# Fewer freezes — web v0.26.3, 2026-12-22
+
+Turning round no longer rebuilds all the grass in view in one frame, the lake's fine water grid is no longer rebuilt far from the lake, and the game keeps about 360 MB less in memory. The picture and the play are the same. Short stops can still happen when the computer itself is short of memory. Record: `docs/reviews/freezes-2026-12-22/README.md`.
+
 # Smoother grass, shorter loading — web v0.26.2, 2026-12-22
 
 The picture is the same. Frames with grass in them take 9-29% less time, most of all when running. Loading is about two seconds shorter, and the far ground downloads as 17.5 MB instead of 36.

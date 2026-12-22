@@ -363,7 +363,7 @@ export async function main() {
   snowTexture.minFilter=snowTexture.magFilter=T.LinearFilter;snowTexture.needsUpdate=true;style.snow.value=snowTexture;
   // Deadfall glades (placed below) bring ferns and litter out round their fallen trees: within 9 m of one the floor
   // reads as forest. The list fills before the floor's first update.
-  const deadfallFerns=[],fernBoost=(x,y,v)=>{for(const [fx,fy] of deadfallFerns){const d=Math.hypot(x-fx,y-fy);if(d<9)v=Math.max(v??0,.9*(1-d/9)**.7);}return v;};
+  const deadfallFerns=[],fernBoost=(x,y,v)=>{for(let i=0;i<deadfallFerns.length;i++){const dx=x-deadfallFerns[i][0],dy=y-deadfallFerns[i][1];if(Math.abs(dx)>=9||Math.abs(dy)>=9)continue;const d=Math.hypot(dx,dy);if(d<9)v=Math.max(v??0,.9*(1-d/9)**.7);}return v;};
   const floorField={sample:(x,y)=>fernBoost(x,y,forestSoil.sample(x,y)),sampleCover:forestSoil.sampleCover?(x,y)=>fernBoost(x,y,forestSoil.sampleCover(x,y)):undefined};
   let underLog=()=>false;  // set once the deadfall logs are placed, before the floor's first update
   const forestFloor=buildForestFloor(forestCover,floorField,ground,snowAt,(x,y)=>surfaceAt(x,y)==='trail'||underLog(x,y));scene.add(forestFloor.group);
