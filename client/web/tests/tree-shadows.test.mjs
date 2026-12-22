@@ -21,9 +21,16 @@ test('tree receivers acquire the existing sun map after first allocation and fol
 test('redwood wood response is selected by biological profile for village and both forest species',()=>{
  for(const leafProfile of ['redwood','pine','fir']){
   const m=treeMaterial({leafProfile,toonBands:4,rimStrength:0,canopyShade:.85,transmission:.7,leafThickness:.4});
-  assert.equal(m.userData.treeRedBark,leafProfile==='redwood');
+  assert.equal(m.userData.treeBarkKind,({redwood:1,pine:2})[leafProfile]??0);
   const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <common>\n#include <opaque_fragment>\n#include <alphatest_fragment>'};m.onBeforeCompile(shader);
-  assert.equal(shader.uniforms.uTreeRedBark.value,+(leafProfile==='redwood'));assert.equal(shader.uniforms.uTreeSunReady,treeShadowUniforms().uTreeSunReady);
+  assert.equal(shader.uniforms.uTreeBarkKind.value,({redwood:1,pine:2})[leafProfile]??0);assert.equal(shader.uniforms.uTreeSunReady,treeShadowUniforms().uTreeSunReady);
   m.dispose();m.studioMaskMaterial.dispose();
  }
+});
+
+test("the fir bark's blue cap (treeWoodLight) acts on snow bounce and leaves summer light alone",async()=>{
+  const {setTreeLighting,treeLighting}=await import('../src3d/tree-surface.js'),{GROUND_BOUNCE}=await import('../src3d/winter.js');
+  const ground=season=>{setTreeLighting({ground:GROUND_BOUNCE[season]});return treeLighting.ground.value.clone();};
+  const summer=ground('summer'),winter=ground('winter');setTreeLighting();
+  assert.ok(summer.z<=summer.y,`summer ${summer.toArray()}`);assert.ok(winter.z>winter.y*1.5,`winter ${winter.toArray()}`);
 });

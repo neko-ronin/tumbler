@@ -41,6 +41,7 @@ export function checkShaderCache(materials,makeShader){
 /** Drift guards against recorded source, not an automatic aesthetic judgment. */
 export function checkVisualLods(actual,baseline,limits){
  for(const field of ['species','asset','anchorPolicy','sampleSize','rotation','stretch'])requireThat(actual[field]===baseline[field],`Visual profile mismatch: ${field}`);
+ requireThat(JSON.stringify(actual.stages)===JSON.stringify(baseline.stages),`Visual profile mismatch: stages (the game draws ${actual.stages}, the profile recorded ${baseline.stages})`);
  const key=c=>[c.yaw,c.elevation,c.pixels].join('/'),expected=new Map(baseline.cases.map(c=>[key(c),c])),seen=new Set();
  requireThat(actual.cases.length===expected.size&&expected.size>0,'Visual case coverage changed');
  for(const c of actual.cases){
@@ -51,7 +52,11 @@ export function checkVisualLods(actual,baseline,limits){
    for(let a=0;a<3;a++)requireThat(Number.isFinite(c.meanColor[lod][a])&&Math.abs(c.meanColor[lod][a]-b.meanColor[lod][a])<=Math.max(limits.colorBytes,Math.abs(b.meanColor[lod][a])*limits.colorFraction),`Visual color drift: ${actual.species}/${id}/LOD${lod}`);
   }
   for(let i=0;i<b.adjacentMismatch.length;i++)requireThat(Number.isFinite(c.adjacentMismatch[i])&&c.adjacentMismatch[i]<=b.adjacentMismatch[i]+limits.silhouetteIncrease,`Adjacent silhouette degradation: ${actual.species}/${id}`);
-  if(actual.anchorPolicy==='trunk-base'&&c.pixels===180&&c.elevation<=40)for(let lod=1;lod<b.rootDriftM.length;lod++)requireThat(Number.isFinite(c.rootDriftM[lod])&&Math.abs(c.rootDriftM[lod]-b.rootDriftM[lod])<=limits.rootMeters,`Rendered root drift: ${actual.species}/${id}`);
+  if(actual.anchorPolicy==='trunk-base'&&c.pixels===180&&c.elevation<=40){
+   for(let lod=1;lod<b.rootDriftM.length-1;lod++)requireThat(Number.isFinite(c.rootDriftM[lod])&&Math.abs(c.rootDriftM[lod]-b.rootDriftM[lod])<=limits.rootMeters,`Rendered root drift: ${actual.species}/${id}/LOD${lod}`);
+   // The last stage is only drawn a few pixels tall, so its root is held in screen pixels at that size, not metres.
+   requireThat(Number.isFinite(c.impostorRootPx)&&Math.abs(c.impostorRootPx-b.impostorRootPx)<=limits.impostorRootPixels,`Rendered root drift: ${actual.species}/${id}/impostor`);
+  }
  }
  return seen.size;
 }

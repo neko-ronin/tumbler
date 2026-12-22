@@ -20,6 +20,12 @@ const deadline=setTimeout(()=>{console.error('capture deadline passed');process.
  const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1}),errors=[],report={label,views:{},errors};
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await page.addInitScript(()=>Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[]}));
+ // REVIEW_REV=<commit> renders that commit's client/web/src3d through today's server, so "before" needs no file swapping.
+ if(process.env.REVIEW_REV)await page.route('**/client/web/src3d/*.js*',route=>{
+  const file='client/web/src3d/'+path.basename(new URL(route.request().url()).pathname);
+  const old=require('node:child_process').spawnSync('git',['show',process.env.REVIEW_REV+':'+file],{maxBuffer:1<<26});
+  if(old.status!==0)throw Error(process.env.REVIEW_REV+' has no '+file);
+  return route.fulfill({contentType:'text/javascript',body:old.stdout});});
  try{
   await page.goto((process.env.TUMBLER_REVIEW_URL||'http://127.0.0.1:8046')+'/client/web/scene.html');
   await page.waitForFunction(()=>window.tumbler&&document.body.classList.contains('ready'),null,{timeout:240000});

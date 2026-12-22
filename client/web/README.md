@@ -1,3 +1,7 @@
+# New bark on every tree — web v0.26.0, 2026-12-21
+
+Every tree has new bark: redwoods wear deep, forking furrows in warm cinnamon, pines have cracked plates and firs a smooth grey. Up close another layer of fibre, scales and grain fades in. Firs across the valley no longer thin out and darken at their last level of detail. The close-up bark's frame time has not been measured yet. Records: `docs/reviews/bark-patterns-2026-12-20/README.md`, `docs/reviews/far-fir-impostor-2026-12-21/README.md`.
+
 # The meadow grass is back — web v0.25.2, 2026-12-21
 
 The grass looks as it did in v0.17.0. The new cat fur had been cutting every soft-edged blade that covered less than half a pixel, which left a bare strip in the middle distance and hard, dark clumps close by; grass now keeps its soft edges while fur is drawn. The coarse far cards also start at their old distances again. This gives back the 8–10% of GPU time on foot that the nearer cards had saved.

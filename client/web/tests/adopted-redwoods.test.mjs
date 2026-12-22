@@ -130,7 +130,7 @@ test('village adoption shares redwood bark while retaining every occupied part, 
     const expected=mergePrimitives(primitives,bark?'opaque':kind);
     for(const name of ['position','normal','color'])assert.deepEqual(mesh.geometry.attributes[name].array,expected.geometry.attributes[name].array,'all source surfaces retain their exact geometry and palette');
     assert.equal(mesh.receiveShadow,true);assert.equal(mesh.castShadow,kind!=='glass');
-    if(bark)assert.equal(mesh.material.userData.treeRedBark,true,'the occupied bole uses the same redwood light response');
+    if(bark)assert.equal(mesh.material.userData.treeBarkKind,1,'the occupied bole uses the same redwood light response');
     else assert.equal(mesh.material.type,original.material.type,'dwelling and glass material paths remain intact');
     expected.geometry.dispose();expected.material.dispose();
   }
