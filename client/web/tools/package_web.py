@@ -34,13 +34,17 @@ No network access is needed to package.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
+import io
 import json
+import math
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from array import array
 from pathlib import Path, PurePosixPath
 
 REPO = Path(__file__).resolve().parents[3]
@@ -216,6 +220,28 @@ def bundle_files(repo: Path, files: list[str]) -> tuple[list[str], dict[str, byt
     return [path for path in files if path not in replaced and path != MANIFEST], generated
 
 
+def pack_grid(raw: bytes) -> tuple[bytes, int] | None:
+    """A square float32 height grid, losslessly smaller: each value's bits less what its west, south and south-west
+    neighbours foretell, zigzagged, split into byte planes and gzipped (31 -> 18 MB for the 24 km ground).
+    Returns (bytes, grid width), or None for anything that is not a square grid. asset-bytes.js undoes it."""
+    width = math.isqrt(len(raw) // 4)
+    if len(raw) % 4 or width < 2 or width * width * 4 != len(raw):
+        return None
+    words = array("I", raw)
+    if sys.byteorder == "big":
+        words.byteswap()
+    packed, below = array("I"), [0] * width
+    for row in range(width):
+        line = words[row * width:(row + 1) * width].tolist()
+        deltas = [(v - w - s + sw) & 0xFFFFFFFF for v, w, s, sw in zip(line, [0, *line], below, [0, *below])]
+        packed.extend([(d << 1 & 0xFFFFFFFF) ^ (0xFFFFFFFF if d >> 31 else 0) for d in deltas])
+        below = line
+    if sys.byteorder == "big":
+        packed.byteswap()
+    data = packed.tobytes()
+    return gzip.compress(b"".join(data[plane::4] for plane in range(4)), 9, mtime=0), width
+
+
 def write_package(
     repo: Path, out: Path, files: list[str], *, bundle: bool = False, project1: bool = False,
 ) -> int:
@@ -259,16 +285,19 @@ def write_package(
     # Large files remain neutral, byte-identical core output. Only this web
     # transport changes: every uploaded part stays below the static host's cap.
     # Models came first; the grown world's 8 m ground and its forest are larger still.
-    split = {}
+    split, packed = {}, {}
     for rel in files:
         source = repo / rel
         if source.stat().st_size > MAX_ASSET_BYTES:
-            size, suffix = source.stat().st_size, source.suffix
+            size, suffix, grid = source.stat().st_size, source.suffix, None
+            if suffix == ".f32" and (smaller := pack_grid(source.read_bytes())) and len(smaller[0]) < size:
+                packed[rel], grid = smaller[0], {"width": smaller[1], "byteLength": size}
+                size = len(packed[rel])
             parts = [{"path": rel[: len(rel) - len(suffix)] + f".part-{i:03d}{suffix}", "byteLength": min(ASSET_PART_BYTES, size - offset)}
                      for i, offset in enumerate(range(0, size, ASSET_PART_BYTES))]
             if any(part["path"] in files or part["path"] in generated for part in parts):
                 raise PackageError(f"file parts collide with a source path: {rel}")
-            split[rel] = {"byteLength": size, "parts": parts}
+            split[rel] = {"byteLength": size, "parts": parts, **({"grid": grid} if grid else {})}
     if out.exists() and any(out.iterdir()):
         if not (out / MARKER).is_file():
             raise PackageError(f"{out} is not empty and was not written by this script; refusing to replace it")
@@ -279,7 +308,7 @@ def write_package(
         target.parent.mkdir(parents=True, exist_ok=True)
         if rel in split:
             descriptor = split[rel]
-            with open(repo / rel, "rb") as stream:
+            with io.BytesIO(packed[rel]) if rel in packed else open(repo / rel, "rb") as stream:
                 for part in descriptor["parts"]:
                     (out / part["path"]).write_bytes(stream.read(part["byteLength"]))
             target.write_bytes(ASSET_PARTS_MAGIC + json.dumps(descriptor, separators=(",", ":")).encode())

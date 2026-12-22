@@ -1,3 +1,7 @@
+# Smoother grass, shorter loading — web v0.26.2, 2026-12-22
+
+The picture is the same. Frames with grass in them take 9-29% less time, most of all when running. Loading is about two seconds shorter, and the far ground downloads as 17.5 MB instead of 36.
+
 # Festival talk, the intro camera and the wagon on snow — web v0.26.1, 2026-12-21
 
 Three fixes from a full playthrough. Once the festival is over, the cats stop talking as if it were still to come. The festival's opening shot starts higher and passes over the pine it used to fly through. The wagon now rolls on every slope that offers a ride, gentle snow included; steep snow rides are a little faster too. Record: `docs/reviews/baseline-playthrough-2026-12-21/README.md`.

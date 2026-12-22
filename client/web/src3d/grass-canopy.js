@@ -71,7 +71,8 @@ export function grassBladeGeometry({simplified=false}={}){
   g.computeBoundingSphere();return g;
 }
 
-export function buildGrassCanopy(cover,ground,{samples=0,batchTiles=1}={}){
+/** `dress(mesh)`: called once for each mesh that will be drawn. */
+export function buildGrassCanopy(cover,ground,{samples=0,batchTiles=1,dress=()=>{}}={}){
   const group=new Group();group.name='meadow';
   // Keep subpixel blades partially covered instead of making the card opaque.
   // Hashed coverage is the sorting-free fallback when MSAA is unavailable.
@@ -166,7 +167,7 @@ export function buildGrassCanopy(cover,ground,{samples=0,batchTiles=1}={}){
         mesh.name=`grass_batch_${layer.name}_${id}`;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;
         mesh.boundingSphere=new Sphere();
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-        group.add(mesh);batch={mesh,capacity,tiles:[]};layer.batches.set(id,batch);
+        dress(mesh);group.add(mesh);batch={mesh,capacity,tiles:[]};layer.batches.set(id,batch);
       }
       const {mesh}=batch,traits=mesh.geometry.attributes.meadowTraits;
       let offset=0;mesh.boundingSphere.makeEmpty();
@@ -198,7 +199,7 @@ export function buildGrassCanopy(cover,ground,{samples=0,batchTiles=1}={}){
         marginSphere.copy(bounds);marginSphere.radius+=8;
         if(hasView&&!frustum.intersectsSphere(marginSphere))continue;
         let entry=layer.tiles.get(key);
-        if(!entry){const mesh=tileAt(x,y,layer);entry={mesh,last:frame};layer.tiles.set(key,entry);if(mesh&&batchTiles===1)group.add(mesh);}
+        if(!entry){const mesh=tileAt(x,y,layer);entry={mesh,last:frame};layer.tiles.set(key,entry);if(mesh&&batchTiles===1){dress(mesh);group.add(mesh);}}
         entry.last=frame;
         if(entry.mesh){const sphere=entry.mesh.boundingSphere,d=sphere.center.distanceTo(camera.position);entry.mesh.visible=(!hasView||frustum.intersectsSphere(sphere)&&frustum.intersectsBox(entry.mesh.boundingBox))&&d<end+sphere.radius&&d+sphere.radius>start;}
       }

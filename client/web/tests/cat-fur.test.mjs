@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.min.js';
 import {scatterLocks,createCatFur} from '../src3d/cat-fur.js';
-import {createFurFrame,keepCoverage,markCat} from '../src3d/cat-fur-frame.js';
+import {createFurFrame,keepCode,keepCoverage,markCat} from '../src3d/cat-fur-frame.js';
 
 test('locks root on the skin, lie along it, and stay off bare places',()=>{
   const sphere=new T.SphereGeometry(.2,24,16),rest=new T.Matrix4().makeTranslation(0,1,0),bare=p=>p.z>.1;
@@ -29,9 +29,12 @@ test('grass keeps its soft coverage while fur is drawn, writes no fur code, and 
   assert.ok('TUMBLER_SOFT' in grass.defines);
   assert.match(T.ShaderChunk.opaque_fragment,/ALPHA_TO_COVERAGE \) && ! defined\( TUMBLER_SOFT \)/,'the all-or-nothing cut skips it');
   const opaque=new T.WebGLRenderTarget(1,1),frame=createFurFrame({extensions:{has:()=>true},getDrawingBufferSize:v=>v.set(2,2)},scene,new T.PerspectiveCamera(),opaque);
+  const masks=[],renderer={getContext:()=>({colorMask:(...m)=>masks.push(m)})},blade=new T.Mesh(new T.BufferGeometry(),grass);keepCode(blade);
+  const draw=()=>{masks.length=0;blade.onBeforeRender(renderer);blade.onAfterRender(renderer);return masks;};
   frame.begin();
-  assert.deepEqual([grass.blending,grass.blendSrc,grass.blendDst,grass.blendSrcAlpha,grass.blendDstAlpha],[T.CustomBlending,T.OneFactor,T.ZeroFactor,T.ZeroFactor,T.OneFactor],'colour replaced, alpha left alone');
-  frame.end();assert.equal(grass.blending,T.NormalBlending);
+  assert.deepEqual(draw(),[[true,true,true,false],[true,true,true,true]],'alpha masked off for the grass alone');
+  assert.equal(grass.blending,T.NormalBlending,'never by blending: that costs a quarter of a grassy frame');
+  frame.end();assert.deepEqual(draw(),[],'other passes write alpha as they always did');
   assert.ok(cat.renderOrder>0,'a cat behind grass writes its code only where it is seen');
   frame.dispose();
 });

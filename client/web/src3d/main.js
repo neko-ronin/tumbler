@@ -104,7 +104,7 @@ import {planRopeLights,buildRopeLights} from './rope-lights.js';
 import {nextHour,courseHour} from './journey-hours.js';
 import {createCoursePoints} from './course-points.js';
 import {createCatFur} from './cat-fur.js';
-import {createFurFrame,keepCoverage,markCat} from './cat-fur-frame.js';
+import {createFurFrame,keepCode,keepCoverage,markCat} from './cat-fur-frame.js';
 import {createFestivalArena} from './festival-arena.js';
 
 const root = new URL('../../../', import.meta.url);
@@ -263,7 +263,7 @@ export async function main() {
   loading.phase('Sketches into sunlight. Growing the world…',3);
   await nextPaint();await nextPaint();
   const landscapeGrid=landscapeHeightGrid(blockGrid,farGrid);
-  setMountainMap(landscapeGrid);
+  const mountainMap=setMountainMap(landscapeGrid);  // baked in a worker; the first view waits for it
   const horizonData=await fetchData('shared/world/out/horizon_range.json');
   const horizonMap=new T.CanvasTexture(await createImageBitmap(new Blob([await fetchData(horizonData.map.file,false)],{type:'image/png'}),{imageOrientation:'none',colorSpaceConversion:'none'}));
   horizonMap.flipY=false;horizonMap.colorSpace=T.SRGBColorSpace;horizonMap.anisotropy=8;
@@ -489,7 +489,7 @@ export async function main() {
   // Nor does grass grow up through a trail's tread: the cover's cells are far coarser than a path.
   ground.underStone=(x,y)=>underStoneOnly(x,y)||underLog(x,y)||(trail(x,y)?.beyond??1)<.2;
   style.cover.value.userData.stoneSites={linked:linked.map(l=>({stones:l.stones.map(r=>[...r.position_m.map(v=>+v.toFixed(1)),+r.scale[0].toFixed(2)]),logs:l.logs.map(r=>[...r.position_m.map(v=>+v.toFixed(1)),+r.yaw_deg.toFixed(0)])})),sites:sites.map(s=>[s.x,s.y,+s.score.toFixed(2)]),seeps:seeps.map(s=>[s.x,s.y,+s.score.toFixed(2)]),screes:screes.map(s=>[s.x,s.y]),deadfalls:deadfalls.map(s=>[s.x,s.y]),solids:stones.filter(r=>!r.scree&&!r.hold).map(r=>({kind:r.deadfall?'log':'boulder',at:r.position_m.slice(0,2),yaw_deg:r.yaw_deg})),deadfallLogs:logs.filter(l=>l.asset.endsWith('fallen_redwood.glb')).map(l=>[...l.position_m.map(v=>+v.toFixed(2)),+l.yaw_deg.toFixed(1),+l.scale[0].toFixed(2)]),outcrops:outcrops.map(s=>[s.x,s.y]),taluses:taluses.map(s=>[s.x,s.y]),mountainPlants:mountainPlants.stats,runs:runs.map(r=>r.map(b=>[...b.position_m.map(v=>+v.toFixed(1)),+b.scale[0].toFixed(2)])),routes:routes.map(r=>({foot:r.path[0].map(v=>+v.toFixed(1)),top:r.path.at(-1).map(v=>+v.toFixed(1)),rise:+r.rise.toFixed(0),holds:r.holds.map(h=>[+h.x.toFixed(2),+h.y.toFixed(2),+h.z.toFixed(2)])})),rills:rills.map(l=>l.filter((_,i)=>i%6===0||i===l.length-1).map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.z.toFixed(2)])),stones:stones.length,plants:sitePlants.length,ms:performance.now()-siteStart};
-  const meadow = buildGrassCanopy(grassCover,ground,{samples:Math.min(4,renderer.capabilities.maxSamples),batchTiles:6});
+  const meadow = buildGrassCanopy(grassCover,ground,{samples:Math.min(4,renderer.capabilities.maxSamples),batchTiles:6,dress:keepCode});
   scene.add(meadow.group);
   const closeMeadow = buildCloseMeadow(grassCover,ground,{flowerMix:stampData.density.flower_colour_mix});scene.add(closeMeadow.mesh);
   // Corn lilies stand over the grass in the wet ground by the water (wet-meadow.js).
@@ -1483,6 +1483,7 @@ export async function main() {
     presenting=false;startup.ready=false;startup.rendered=false;startup.playing=false;
     loading.show();status.textContent='Letting the light settle…';
     paraPass.warm();
+    await mountainMap;
     loading.meter(.63,'Waking the light…');
     await firstPerson.prewarm();
     loading.meter(.66,'Finding Cat Ronin…');

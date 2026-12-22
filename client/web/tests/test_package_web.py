@@ -8,6 +8,9 @@ from unittest import mock
 import hashlib
 import importlib.util
 import json
+import subprocess
+import struct
+import math
 import pathlib
 import posixpath
 import re
@@ -112,6 +115,22 @@ class PackageWeb(unittest.TestCase):
         descriptor = json.loads((self.out / rel).read_bytes()[len(pw.ASSET_PARTS_MAGIC):])
         self.assertEqual([p["path"] for p in descriptor["parts"]], [f"client/web/data/farfield.part-{i:03d}.f32" for i in range(5)])
         self.assertEqual(b"".join((self.out / p["path"]).read_bytes() for p in descriptor["parts"]), data)
+
+    def test_a_height_grid_travels_packed_and_comes_back_bit_for_bit(self) -> None:
+        # asset-bytes.js, the reader the game uses, must rebuild the file from the package's own parts.
+        rel, width = "client/web/data/farfield.f32", 64
+        data = struct.pack(f"<{width * width}f", *(900 + 40 * math.sin(i % width / 9) - i // width * .37 for i in range(width * width)))
+        fake_repo(self.repo, {**self.files, rel: data})
+        with mock.patch.object(pw, "MAX_ASSET_BYTES", 4096), mock.patch.object(pw, "ASSET_PART_BYTES", 2048):
+            pw.write_package(self.repo, self.out, pw.verified_files(self.repo))
+        descriptor = json.loads((self.out / rel).read_bytes()[len(pw.ASSET_PARTS_MAGIC):])
+        self.assertEqual(descriptor["grid"], {"width": width, "byteLength": len(data)})
+        self.assertLess(descriptor["byteLength"], len(data) * .75)
+        script = ("import {fetchAssetBytes} from '%s';import {readFileSync} from 'node:fs';const root=new URL('file://%s/');"
+                  "const b=await fetchAssetBytes('%s',root,async u=>new Response(readFileSync(u)));process.stdout.write(new Uint8Array(b));"
+                  % ((REPO / "client/web/src3d/asset-bytes.js").as_uri(), self.out.resolve(), rel))
+        back = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, check=True).stdout
+        self.assertEqual(back, data)
 
     @unittest.skipUnless((REPO / "node_modules/.bin/esbuild").is_file(), "run npm ci to exercise release bundling")
     def test_the_release_manifest_names_the_bundles_and_keeps_world_data(self) -> None:
