@@ -155,7 +155,7 @@
     },
     {
       "path": "client/web/src3d/festival-arena.js",
-      "sha256": "50b1577e9856c244ceb26fed975edd2d46970236c1063b683236b0d88deb00fb"
+      "sha256": "55a5d95680103bef9b73d81dc7cb1f86405a4dde0d3b85d94bdf393f538b8946"
     },
     {
       "path": "client/web/src3d/festival-decor.js",
@@ -575,7 +575,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "da606fa6c8142b786d53fb271fc91ba98a49c52e3b076a75a00b7f4caf2f331f"
+      "sha256": "98eb50b93b0d7d044a99f205ddaec00f88e5f215c77449db50e2a76dae46a911"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -1299,7 +1299,7 @@
     },
     {
       "path": "shared/play/festival.json",
-      "sha256": "9447c0b0542547451688db1c9db37463e82814ad0b1857714252e645c9c61d58"
+      "sha256": "0c4a1ef0bccc31b0c8cb6c20340c139caeb819c49c98ea4e3b1aa86e464d6938"
     },
     {
       "path": "shared/play/ghost-race.js",
@@ -1351,11 +1351,11 @@
     },
     {
       "path": "shared/play/wagon.json",
-      "sha256": "815fa448bd3bdce3f5fc4dffab1d5edfb0ff7134edd92377fd7f42434435cd9b"
+      "sha256": "d1f36c89cf3419b166f49e93ed9e49e975bc6ac233bc86d3e534b3b4e768b11e"
     },
     {
       "path": "shared/story/courier.js",
-      "sha256": "e750c4b3bae3f657adf883aa00de9342b168e5cbe904d047426beced0575031c"
+      "sha256": "59c6fd0a49e8eb90bde51f3efa91ac802e45223bc539d173ad511da68ed00735"
     },
     {
       "path": "shared/story/director.js",
@@ -1500,7 +1500,7 @@
     "shared/geometry/waterside/split_rock.glb": "shared/geometry/waterside/split_rock.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "fac95fbb",
+  "commit": "9159e05f",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

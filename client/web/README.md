@@ -1,3 +1,7 @@
+# Festival talk, the intro camera and the wagon on snow — web v0.26.1, 2026-12-21
+
+Three fixes from a full playthrough. Once the festival is over, the cats stop talking as if it were still to come. The festival's opening shot starts higher and passes over the pine it used to fly through. The wagon now rolls on every slope that offers a ride, gentle snow included; steep snow rides are a little faster too. Record: `docs/reviews/baseline-playthrough-2026-12-21/README.md`.
+
 # New bark on every tree — web v0.26.0, 2026-12-21
 
 Every tree has new bark: redwoods wear deep, forking furrows in warm cinnamon, pines have cracked plates and firs a smooth grey. Up close another layer of fibre, scales and grain fades in. Firs across the valley no longer thin out and darken at their last level of detail. The close-up bark's frame time has not been measured yet. Records: `docs/reviews/bark-patterns-2026-12-20/README.md`, `docs/reviews/far-fir-impostor-2026-12-21/README.md`.
