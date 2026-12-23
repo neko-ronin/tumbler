@@ -1718,6 +1718,7 @@ export async function main() {
     const quake=navigation.mode==='walk'?character.shake??0:0;
     cameraShake.set((Math.random()-.5)*quake,(Math.random()-.5)*quake,(Math.random()-.5)*quake);camera.position.add(cameraShake);
     if(!organoid.active&&!parakiteTour.cinematic&&!talkScene?.cinematic&&navigation.mode!=='orbit'&&navigation.view==='chase')navigation.constrainCamera();
+    character.glint(camera.position,Math.min(delta,50)/1000,Number(motionSelect.value)>0);
     tutor.update(Math.min(delta,150)/1000,onFoot);
     if(navigation.mode==='parakite'&&boltzman.failed(navigation.state,Math.min(delta,150)/1000))retryCourse();
     boltzman.update(Math.min(delta,150)/1000,navigation.state,!!flightConfig.modes[navigation.mode]&&!navigation.state?.launching);

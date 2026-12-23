@@ -574,6 +574,8 @@ export function createCharacter(asset, config) {
     get attacking(){return katanaState==='attack';},
     get charging(){return chargeActive;},
     get expression(){return expression;},
+    /** The sun on his blade, seen from `eye` (scene), once the camera is placed (katana-fx.js). */
+    glint(eye,dt,flashes){fx?.glint(eye,dt,flashes);},get flare(){return fx?.flare??0;},
     /** Camera shake amplitude (m) a landed blow asks for; decays by itself. */
     get shake(){return shake;},
     /** Paws the playing body clip has planted now: [{bone, target}] (from glTF extras.contacts). */

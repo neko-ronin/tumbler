@@ -1,3 +1,9 @@
+# A sword that catches the sun — web v0.28.0, 2026-12-23
+
+The katana's glowing strips are gone: they were straight bars on a tapering blade and never lay along its edge. The steel now has a
+tempered band and a bright cutting edge, and the sun flares off it as it turns or cuts, only in direct sun and never more than about
+twice a second (with reduced motion, a steady gleam and no flashes). A fast cut leaves a silver, streaked crescent in place of the teal fan.
+
 # Flowing fog, the dive, and faces that talk — web v0.27.0, 2026-12-22
 
 The game now starts in the morning fog, and every round of the day has a full moon after dusk before the fog comes back. Courses are flown from the morning fog to golden hour. The fog forms in the hollows, runs downhill between the trees, spills over the rims and pools on the lake. The lake has real waves, and light shafts and moving light under them. High over deep water the screen offers to let go of a wing (E, or X on a controller): he dives, goes under with a crown of spray, and can swim down a fish from the turning shoals. The neighbours' mouths now follow their words, with brows, ears, paws and lean to match, and whoever listens reacts. Records: `docs/reviews/living-air-water-2026-12-22/README.md`, `docs/reviews/faces-2026-12-22/README.md`, `docs/reviews/fish-dive-2026-12-22/README.md`.

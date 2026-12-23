@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import * as T from '../vendor/three.module.min.js';
 import { parseGLB } from '../src3d/glb.js';
 import { createCharacter } from '../src3d/character.js';
+import { BLADE_EDGE } from '../src3d/character-surface.js';
+import { style } from '../src3d/style.js';
 import { createNavigation } from '../src3d/navigation.js';
 import { stepWalk } from '../../../shared/activities/walk.js';
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -205,6 +207,30 @@ test('a landed blow draws its trail, sparks and shake beside the character, not 
   assert.ok(cat.shake<.01,'the shake dies away');
   assert.ok(new T.Box3().setFromObject(cat.object).min.y>before.min.y-.05,'his bounds hold no effect geometry');
   cat.dispose();assert.equal(fx.parent,null,'disposed with him');
+});
+
+test('the blade has no glowing strips, and the sun flares off its edge when it turns square to it', () => {
+  const cat=character(),scene=new T.Scene();scene.add(cat.object);cat.object.visible=true;
+  let strips=0,steel=0;cat.object.traverse(n=>{if(!n.isMesh)return;if(/^blade_edge/.test(n.parent.name))strips++;
+    if(n.material.name==='steel'){steel++;const keen=n.geometry.attributes.aBlade;assert.ok(keen,'steel knows its edge');
+      const at=[...keen.array].filter((_,i)=>i%2===0);assert.ok(at.includes(1)&&at.includes(0));}});
+  assert.equal(strips,0);assert.equal(steel,4);
+  const sun=style.sun.value,eye=new T.Vector3(),grip=new T.Vector3(),tip=new T.Vector3(),turn=new T.Quaternion();
+  const blade=()=>{cat.object.updateMatrixWorld(true);const b=cat.model.getObjectByName('blade.4');b.localToWorld(tip.set(0,.16,0));cat.model.getObjectByName('katana').getWorldPosition(grip);
+    b.getWorldQuaternion(turn);return {axis:tip.clone().sub(grip).normalize(),keen:BLADE_EDGE.clone().applyQuaternion(turn),mid:grip.clone().lerp(tip,.6)};};
+  // The eye that sees the sun in the edge (`off` radians round from it): the sun's ray mirrored in a half-way line square to the blade.
+  const look=off=>{const {axis,keen,mid}=blade(),h=sun.clone().addScaledVector(axis,-sun.dot(axis)).normalize().lerp(keen,.2);h.addScaledVector(axis,-h.dot(axis)).normalize().addScaledVector(axis,off).normalize();
+    return eye.copy(mid).addScaledVector(h.multiplyScalar(2*h.dot(sun)).sub(sun).normalize(),4);};
+  cat.update(.1,'idle');cat.glint(look(0),1/60);assert.equal(cat.flare,0,'nothing from a blade put away');
+  cat.toggleKatana();for(let i=0;i<120&&cat.katana!=='drawn';i++)cat.update(1/30,'idle');
+  cat.glint(look(.4),1/60);assert.ok(cat.flare<.02,'dark when turned away');
+  cat.glint(look(0),1/60);assert.ok(cat.flare>.8,'a flash as it comes square');
+  for(let i=0;i<120;i++)cat.glint(look(0),1/60);assert.ok(cat.flare>.1&&cat.flare<.3,'then a steady gleam, not a strobe');
+  let flashes=0,was=cat.flare;for(let i=0;i<120;i++){cat.glint(look(i%2?.3:-.3),1/60);if(cat.flare>was+.3)flashes++;was=cat.flare;}
+  assert.ok(flashes>=1&&flashes<=5,`${flashes} flashes in 2 s stay under three a second`);
+  for(let i=0;i<120;i++)cat.glint(look(.4),1/60);
+  for(let i=0;i<120;i++){cat.glint(look(i%2?.3:-.3),1/60,false);assert.ok(cat.flare<.3,'no flashes with reduced motion');}
+  cat.dispose();
 });
 
 test('studio audition hooks put a named clip on one layer without stopping the others', () => {
