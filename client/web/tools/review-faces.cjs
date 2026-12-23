@@ -113,13 +113,14 @@ const CATS=(process.env.FACES_CATS||'hollis,ume,tobu,juno').split(',');
         const ok=await page.evaluate(([id,n])=>{const t=tumbler,V=t.camera.position.constructor;let root,face,h;
           if(id==='ronin'){root=t.character.object;face=t.character.face;h=t.navigation.state.heading;}
           else{const api=t.folkLayer.api,c=cat(id);api.setController(id,'agent');api.command(id,{verb:'wait',seconds:600});const s=t.navigation.state;
-            c.body.mode='walk';const x=s.x+3+2.5*(n%4),y=s.y+3+2.5*Math.floor(n/4);c.body.state={...c.body.state,x,y,z:t.navigation.sampleFloor(x,y),heading:-2.2,speed:0,vx:0,vy:0};c.body.facing=-2.2;h=-2.2;root=t.folkLayer.group.getObjectByName('folk_'+id);face=api.face(id);t.camera.position.set(x,c.body.state.z+1,-y-3);}
+            c.body.mode='walk';const x=s.x+3,y=s.y+3;for(const o of api.world.cats)if(o!==c&&Math.hypot(o.body.state.x-x,o.body.state.y-y)<4){api.setController(o.id,'agent');o.body.state={...o.body.state,x:x-30-3*n,y};}  // each in turn on the one clear spot
+            c.body.state={...c.body.state,x,y,z:t.navigation.sampleFloor(x,y),heading:-2.2,speed:0,vx:0,vy:0};c.body.facing=-2.2;h=-2.2;root=t.folkLayer.group.getObjectByName('folk_'+id);face=api.face(id);t.camera.position.set(x,c.body.state.z+1,-y-3);}
           window.frameHead=()=>{let b=null;root.traverse(n=>{if(!b&&n.isBone&&n.name==='head')b=n;});const p=b.getWorldPosition(new V()),q=root.quaternion,R=face.R;
             const eye=new V(R*3.2,R*1.1,R*7.2).applyQuaternion(q).add(p),at=new V(0,R*1.1,R*.2).applyQuaternion(q).add(p);window.aim={eye:eye.toArray(),at:at.toArray(),fov:26};};
           if(!face.pinned){face.pinned=true;const set=face.set.bind(face);face.set=()=>set(window.pin);}
           return !!face;},[id,CATS.indexOf(id)]);
         await page.evaluate(()=>{window.pin={};window.aim=null;for(let i=0;i<25;i++)__step(40);frameHead();__step(40);frameHead();});
-        for(const [name,shape] of Object.entries(SHAPES)){await page.evaluate(v=>{window.pin=v;__step(40);__step(1);},shape);
+        for(const [name,shape] of Object.entries(SHAPES)){await page.evaluate(v=>{window.pin=v;__step(40);frameHead();__step(1);},shape);
           await page.screenshot({path:path.join(out,`sheet-${id}-${name}.png`),clip:{x:340,y:60,width:600,height:600}});}
       }
     }

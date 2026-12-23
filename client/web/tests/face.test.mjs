@@ -9,7 +9,7 @@ import {createFace,cutMouth} from '../src3d/face.js';
 const shared=f=>new URL(`../../../shared/${f}`,import.meta.url),models=JSON.parse(fs.readFileSync(shared('geometry/cat-folk/models.json'))).models;
 const load=f=>{const b=fs.readFileSync(shared(`geometry/${f}`)),root=buildAssetMeshes(parseGLB(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)));root.updateMatrixWorld(true);return root;};
 const world=(face,mesh)=>{const at=mesh.geometry.attributes.position,out=[],v=new T.Vector3();mesh.updateWorldMatrix(true,false);for(let i=0;i<at.count;i++)out.push(v.fromBufferAttribute(at,i).applyMatrix4(mesh.matrixWorld).toArray());return out;};
-const assets=[...['ume','tobu','pip'].map(id=>models.find(m=>m.id===id).cinematic.asset),'cat-folk/cinematic/hollis.meshopt.glb','cat-ronin/ronin.glb'];
+const assets=[...models.map(m=>m.cinematic.asset),'cat-folk/cinematic/hollis.meshopt.glb','cat-ronin/ronin.glb'];
 
 for(const asset of assets)test(`${asset}: the mouth opens, shuts exactly as it was, and nothing outside the face moves`,()=>{
   const face=createFace(load(asset));assert.ok(face,'has a face');assert.ok(face.cuts>20,`${face.cuts} cuts`);assert.equal(face.pocket.visible,false);

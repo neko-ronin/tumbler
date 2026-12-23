@@ -1,3 +1,10 @@
+# Village cats closer to Ronin — web v0.29.0, 2026-12-23
+
+All sixteen village cats are remade to Cat Ronin's finish: painted coats and clothes with clean markings and stitching, one-piece
+sleeves and legs, mitten paws, shorter fur, and his materials (wet eyes, glinting whiskers, woven cloth). They are the same cats with the
+same clips. Their models download as 23.2 MB instead of 16.4. The frame time has not been measured on a quiet machine.
+Record: `docs/reviews/cats-like-ronin-2026-12-22/README.md`.
+
 # A sword that catches the sun — web v0.28.0, 2026-12-23
 
 The katana's glowing strips are gone: they were straight bars on a tapering blade and never lay along its edge. The steel now has a
