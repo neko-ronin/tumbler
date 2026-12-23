@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../vendor/three.module.min.js';
-import {refractedSun,underwaterFog} from '../src3d/underwater.js';
+import {refractedSun,keptOver,waterGlow} from '../src3d/underwater.js';
 
 test('sunlight refracts steeper into the water, by Snell\'s law', () => {
   for(const elevation of [.25,.48,.84]){
@@ -16,11 +16,11 @@ test('sunlight refracts steeper into the water, by Snell\'s law', () => {
   assert.ok(Math.abs(Math.asin(Math.hypot(grazing.x,grazing.z))*180/Math.PI-48.6)<.1);
 });
 
-test('the water darkens and closes in with depth, and dims with the light', () => {
-  const surface=underwaterFog(0,1),deep=underwaterFog(20,1),deeper=underwaterFog(40,1);
+test('open water darkens with depth and is blue-green, and a twentieth of the green is left at 20 m', () => {
+  const sun={x:3,y:3,z:2.6},sky={x:1,y:1.5,z:1.6},dim={x:.22,y:.05,z:.06},at=d=>waterGlow(d,sun,sky,dim);
   const lum=c=>c.r+c.g+c.b;
-  assert.ok(lum(surface.color.clone())>lum(deep.color.clone())*1.8,'deep water is much darker');
-  assert.equal(surface.far,20,'20 m visibility, a real alpine lake (the human, 2026-11-22)');assert.equal(deep.far,20);assert.equal(deeper.far,20);
-  assert.ok(lum(underwaterFog(5,.52).color)<lum(underwaterFog(5,1).color),'dusk is darker than day');
-  assert.ok(deep.color.b>deep.color.r&&deep.color.g>deep.color.r,'blue-green, never grey');
+  assert.ok(lum(at(0))>lum(at(20))*1.8,'deep water is much darker');
+  assert.ok(at(12).b>at(12).r&&at(12).g>at(12).r,'blue-green, never grey');
+  const [red,green]=keptOver(20);
+  assert.ok(Math.abs(green-.05)<.005,'20 m visibility, a real alpine lake (the human, 2026-11-22)');assert.ok(red<green/20,'red goes first');
 });

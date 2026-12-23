@@ -1,3 +1,7 @@
+# Flowing fog, the dive, and faces that talk — web v0.27.0, 2026-12-22
+
+The game now starts in the morning fog, and every round of the day has a full moon after dusk before the fog comes back. Courses are flown from the morning fog to golden hour. The fog forms in the hollows, runs downhill between the trees, spills over the rims and pools on the lake. The lake has real waves, and light shafts and moving light under them. High over deep water the screen offers to let go of a wing (E, or X on a controller): he dives, goes under with a crown of spray, and can swim down a fish from the turning shoals. The neighbours' mouths now follow their words, with brows, ears, paws and lean to match, and whoever listens reacts. Records: `docs/reviews/living-air-water-2026-12-22/README.md`, `docs/reviews/faces-2026-12-22/README.md`, `docs/reviews/fish-dive-2026-12-22/README.md`.
+
 # Fewer freezes — web v0.26.3, 2026-12-22
 
 Turning round no longer rebuilds all the grass in view in one frame, the lake's fine water grid is no longer rebuilt far from the lake, and the game keeps about 360 MB less in memory. The picture and the play are the same. Short stops can still happen when the computer itself is short of memory. Record: `docs/reviews/freezes-2026-12-22/README.md`.
@@ -71,8 +75,8 @@ to you; crash and you are back in the air at once.
 
 **Points** for rings: 100, then 100 more for each in a row up to 500, and 500 for finishing. Nothing is saved.
 
-**The map**: the North Wall flight and its L / Y shortcut are gone. Courses are flown in late afternoon or at golden hour; travelling
-later than that moves time on to the next late afternoon.
+**The map**: the North Wall flight and its L / Y shortcut are gone. Courses are flown in the morning fog, late afternoon or at golden hour;
+travelling later than that moves time on to the next morning fog.
 
 **Not yet done:** the lunch-spot celebration at the end of a course, and a person's ear on the sounds. Course pages:
 `docs/courses/`. Record: `docs/reviews/s3-course-2026-12-16/README.md`. Checks:

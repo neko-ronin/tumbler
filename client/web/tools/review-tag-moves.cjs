@@ -89,7 +89,10 @@ const deadline=setTimeout(()=>{console.error('deadline');process.exit(3);},20*60
         const back=sc.kind==='tumble'?8.5:5.5;
         window.aim={eye:[mid[0],z+2.2,-(mid[1]-back)],at:[mid[0],z+.6,-mid[1]],fov:40};
       };
-      window.go=(sc)=>{t.folk.tag.startMove(w,sc.tagger,sc.tagged,sc.kind);const m=w.tag.move;window.moveT=0;
+      window.go=(sc)=>{
+        // The game can end by its own rules while the scene settles: note why, and stage it again.
+        if(!w.tag){(window.ended??=[]).push([sc.name,w.tagLast?.feed?.at(-1)]);stage(sc);}
+        t.folk.tag.startMove(w,sc.tagger,sc.tagged,sc.kind);const m=w.tag.move;window.moveT=0;
         Object.defineProperty(m,'t',{get:()=>window.moveT,set(){} ,configurable:true});return m.seconds;};
       window.release=()=>{const m=w.tag?.move;if(m)window.moveT=m.seconds+.01;};
     });
@@ -121,6 +124,7 @@ const deadline=setTimeout(()=>{console.error('deadline');process.exit(3);},20*60
       await page.waitForTimeout(Math.max(0,seconds*1000-1000)+800);
       report.scenarios[sc.name]={seconds,moments:MOMENTS};
     }
+    report.ended=await page.evaluate(()=>window.ended??[]);
   }catch(e){report.errors.push(String(e.stack||e));}
   fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));
   console.log(JSON.stringify({errors:report.errors,scenarios:Object.keys(report.scenarios)}));

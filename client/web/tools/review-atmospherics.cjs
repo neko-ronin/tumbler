@@ -69,13 +69,11 @@ const deadline=setTimeout(()=>{console.error('capture deadline passed');process.
    // A rolling bank is held fully arrived for stills; in play it rolls in over a couple of minutes.
    // PALETTE=warm|christmas picks the rope lights' colours through the dev UI's own switch.
    if(process.env.PALETTE)await page.evaluate(v=>{const e=document.getElementById('rope-palette');e.value=v;e.dispatchEvent(new Event('change'));},process.env.PALETTE);
-   await page.evaluate(l=>{tumbler.setLight(l);document.getElementById('light').value=l;tumbler.cloudPass.air.uniforms.uArrival.value.x=1;tumbler.lightPresets[l].air&&(tumbler.lightPresets[l].air.rollIn=0);},light);
+   await page.evaluate(l=>{tumbler.setLight(l);document.getElementById('light').value=l;},light);
    for(const name of only){
     await page.evaluate(p=>atmosAim(p),poses[name]);await page.waitForTimeout(3000);
-    // ROLL=0.5,0.7,...: the same view at each stage of the bank's arrival (the rolling-in sequence).
-    for(const stage of (process.env.ROLL?process.env.ROLL.split(','):[null])){
-     if(stage!==null){await page.evaluate(v=>{tumbler.cloudPass.air.uniforms.uArrival.value.x=+v;},stage);await page.waitForTimeout(1200);}
-     const key=`${light}${process.env.PALETTE?'-'+process.env.PALETTE:''}-${name}${stage!==null?'-roll'+stage:''}`;
+    {
+     const key=`${light}${process.env.PALETTE?'-'+process.env.PALETTE:''}-${name}`;
      await page.screenshot({path:`${out}/${label}-${key}.png`});report.views[key]={...poses[name],sunSeen:await page.evaluate(()=>tumbler.sunSeen?.())};
     }
    }

@@ -58,3 +58,15 @@ test('he tags with a touch or a hip bump only: no leaps, rolls or bites from the
   for(let i=0;i<60;i++){const k=tag.pickMove(w,'player','rowan');seen.add(k);w.tag.recent.push(k);}
   assert.deepEqual([...seen].sort(),['bump','tap']);
 });
+
+test('a bone layer blends: a part weight goes part of the way, and a forearm aims its paw',async()=>{
+  const {readFileSync}=await import('node:fs'),T=await import('../vendor/three.module.min.js'),{parseGLB,buildAssetMeshes}=await import('../src3d/glb.js'),{createBoneLayer}=await import('../src3d/tag-moves.js');
+  for(const path of ['cat-ronin/ronin.glb','cat-folk/cinematic/juno.glb']){
+    const root=buildAssetMeshes(parseGLB(readFileSync(new URL('../../../shared/geometry/'+path,import.meta.url))));root.updateMatrixWorld(true);
+    const layer=createBoneLayer(root),find=n=>{let b;root.traverse(x=>{if(!b&&x.isBone&&x.name===n)b=x;});return b;};
+    for(const name of ['upper_arm.L','forearm.L','forearm.R']){
+      const bone=find(name),rest=bone.quaternion.clone(),turn=w=>{layer.apply({[name]:{aim:[.2,.3,1],w}});const a=rest.angleTo(bone.quaternion);layer.restore();root.updateMatrixWorld(true);return a;};
+      const full=turn(1);assert.ok(full>.3,`${path} ${name} ${full}`);assert.ok(Math.abs(turn(.5)-full/2)<.02,`${path} ${name}: half way`);
+    }
+  }
+});

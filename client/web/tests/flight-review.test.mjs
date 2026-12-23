@@ -29,7 +29,7 @@ test('air cues retain signed velocities with a supported filter, including absen
 
 test('every windborne mote spawns inside its eviction circle and keeps drifting when the camera moves',()=>{
   const assets={};
-  for(const path of ['waterside/river_fish.glb','waterside/fish_tail.glb',
+  for(const path of [
     'waterside/frog.glb','waterside/dragonfly.glb','waterside/dragonfly_wings.glb'])
     assets[path]=parseGLB(readFileSync(new URL('../../../shared/geometry/'+path,import.meta.url)));
   const meadow=JSON.parse(readFileSync(new URL('../../../shared/ecology/meadow.json',import.meta.url)));
