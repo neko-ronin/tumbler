@@ -1,3 +1,10 @@
+# Kuri, Ronin's buddy — web v0.30.0, 2026-12-23
+
+Ronin has company: Kuri, a white, furry hedgehog in an orange scarf, his closest friend since before the valley. Kuri keeps up at every
+pace, rolls into a ball for fun, swims, naps, cheers and talks, and has moods and memories like the village cats. The two share a homestead
+between Hollis's and Ume's, and Kuri has a few things to say about how they came here. That story is a first draft.
+Record: `docs/reviews/hedgehog-buddy-2026-12-22/README.md`; story: `docs/design/KURI-STORY.md`.
+
 # Village cats closer to Ronin — web v0.29.0, 2026-12-23
 
 All sixteen village cats are remade to Cat Ronin's finish: painted coats and clothes with clean markings and stitching, one-piece
