@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import * as T from '../vendor/three.module.min.js';
 import {createResolutionGovernor,createQualityGate} from '../src3d/flight-quality.js';
 import {introShotEase,tourEase} from '../src3d/navigation.js';
-import {openingShot} from '../src3d/opening-shot.js';
+import {openingShot,along,kiteAt,createOpeningFlight} from '../src3d/opening-shot.js';
 import {toScene} from '../src3d/world.js';
 import {HeightGrid,GroundSampler} from '../src3d/heights.js';
 import {createGeologySampler,applyGeologyTerrain} from '../../../shared/geometry/granite/surface.js';
@@ -128,21 +128,19 @@ test('the shot easing reaches both ends at rest and never reverses',()=>{
  assert.equal(introShotEase(0),0);assert.equal(introShotEase(1),1);
 });
 
-test('the authored village tour frames Ronin before settling onto the chase camera',async t=>{
+test('the opening flight comes down behind Ronin and settles onto the chase camera',async t=>{
  const {height,walkHeight}=villageGround(),{nav,camera}=cameraFixture(t,{height,walkHeight});
  camera.aspect=1200/941;
- const {ronin,target,waypoints,seconds,fov}=openingShot;
- await nav.warmArrival(()=>{},{restore:false,arrival:{...ronin,yaw:ronin.heading+Math.PI/2,pitch:-.072}});
- nav.introShot(waypoints.map(toScene),toScene(target),seconds,fov);
- assert.ok(camera.position.distanceTo(toScene(waypoints[0]))<1e-6);
+ const {ronin,camera:keys,look,seconds,fov}=openingShot;
+ const path=(t,position,aim)=>{position.copy(toScene(along(keys,t)));aim.copy(toScene(along(look,t)));};
+ await nav.warmArrival(()=>{},{restore:false,arrival:{...ronin,yaw:ronin.heading-Math.PI/2,pitch:-.16}});
+ nav.introShot(path,openingShot);
+ assert.ok(camera.position.distanceTo(toScene(keys[0].slice(1)))<1e-6);
  assert.equal(camera.fov,fov);
 
- for(let frame=0;frame<180;frame++)nav.update(1/30);
- camera.updateMatrixWorld();
- const body=toScene([nav.state.x,nav.state.y,nav.state.z+1]).project(camera);
- assert.ok(Math.abs(body.x)<.65&&Math.abs(body.y)<.8,'Ronin is visible during the descent');
-
- for(let frame=180;frame<=270&&nav.shotActive;frame++)nav.update(1/30);
+ const seen=()=>{camera.updateMatrixWorld();return toScene([nav.state.x,nav.state.y,nav.state.z+1]).project(camera);};
+ let frame=0;for(;frame<openingShot.settle*30;frame++)nav.update(1/30);
+ for(;frame<=seconds*30+1&&nav.shotActive;frame++){nav.update(1/30);const body=seen();assert.ok(body.z<1&&Math.abs(body.x)<.8&&Math.abs(body.y)<.95,`in view at ${(frame/30).toFixed(1)} s: ${body.x.toFixed(2)}, ${body.y.toFixed(2)}`);}
  assert.equal(nav.shotActive,false);
  const arrivalPosition=camera.position.clone(),arrivalAim=camera.quaternion.clone();
  for(let frame=0;frame<6;frame++)nav.update(1/30);
@@ -164,9 +162,25 @@ test('the village orbit-to-walk shot arrives at the retuned chase pose',t=>{
  f.camera.quaternion.toArray().forEach((v,i)=>assert.ok(Math.abs(v-q[i])<1e-3,`arrival q${i}: ${v} vs ${q[i]}`));
 });
 
-test('the opening tour never asks its path for a point past the end',()=>{
- // The quintic rounds to 1.0000000000000002 just before u=1; CatmullRomCurve3 then reads a missing point and the frame loop dies.
- const curve=new T.CatmullRomCurve3(openingShot.waypoints.map(p=>new T.Vector3(...p)),false,'centripetal');
- for(const u of [0,.5,.9999961980734924,1,1.2]){const k=tourEase(u);assert.ok(k>=0&&k<=1,`${u} -> ${k}`);assert.ok(Number.isFinite(curve.getPointAt(k).x));}
+test('the opening settles by an ease that ends at exactly one',()=>{
+ // The quintic rounds to 1.0000000000000002 just before u=1.
+ for(const u of [0,.5,.9999961980734924,1,1.2]){const k=tourEase(u);assert.ok(k>=0&&k<=1,`${u} -> ${k}`);}
  assert.equal(tourEase(1),1);
+});
+
+test('Juno flies the opening smoothly, leans into her turns, and lands in front of him whatever the camera does',()=>{
+ const {juno,landing,ronin}=openingShot,end=juno.at(-1)[0];let last=null;
+ for(let t=.2;t<end-.4;t+=1/30){
+  const p=kiteAt({},t);
+  assert.ok([p.x,p.y,p.z,p.heading,p.bank,p.pitch].every(Number.isFinite));
+  assert.ok(p.speed>4&&p.speed<62,`${p.speed.toFixed(1)} m/s at ${t.toFixed(1)}`);
+  if(last){const step=Math.hypot(p.x-last.x,p.y-last.y);assert.ok(step<62/30+.1);assert.ok(Math.abs(p.bank-last.bank)<.35,`bank jumps at ${t.toFixed(1)}`);}
+  last=p;
+ }
+ assert.ok(kiteAt({},15.5).bank>.2,'the last turn is to the right, and she leans right');
+ const away=Math.hypot(landing.x-ronin.x,landing.y-ronin.y);assert.ok(away>5&&away<14);
+ const log=[],flight=createOpeningFlight({launch:()=>({mode:'parakite'}),stage:(p,air)=>log.push(air),say:x=>log.push(x),onLanded:()=>log.push('landed')});
+ flight.update(1);assert.equal(log.length,0,'nothing before it begins');
+ flight.begin();for(let i=0;i<end*30+2;i++)flight.update(1/30);
+ assert.equal(flight.flying,false);assert.equal(log.filter(x=>x==='landed').length,1);assert.equal(log.filter(x=>x===openingShot.call).length,1);assert.equal(log.at(-1),'landed');
 });

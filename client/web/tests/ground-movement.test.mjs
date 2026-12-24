@@ -399,3 +399,10 @@ test('holding either Shift slows the flying camera to the running pace, and rele
  assert.ok(step()>100,'full speed returns');
  key('keyup','KeyW');
 });
+
+test('a saved place too tight to stand up in again gives the nearest ground within a few steps',()=>{
+  const c=character.walk,post=([x,y],_,r)=>Math.hypot(x,y)<.3+r;  // a post at the origin
+  assert.equal(walk.walkSpawn(.3,0,c,flat,post,0),null);
+  const [x,y]=walk.walkSpawn(.3,0,c,flat,post,24);assert.ok(Math.hypot(x-.3,y)<=24.001);assert.equal(post([x,y],null,c.radius_m),false);
+  assert.deepEqual(walk.walkSpawn(5,5,c,flat,post,24),[5,5,0],'a good spot is kept as it is');
+});

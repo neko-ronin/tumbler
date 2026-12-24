@@ -120,3 +120,10 @@ for(const [label,cameraPolicy] of [['fallback',undefined],['authored',read('../.
  assert.ok(largest<.6,`camera step ${largest} m`);assert.ok(angle<.12,`camera step ${angle} rad`);
  assert.ok(Math.abs(camera.position.z-character.object.position.z)>3,'camera keeps its side rather than adopting the inward branch tangent');
 });
+
+test('set down on foot in mid-flight, he walks',t=>{
+ // select('walk') in the air only unhooks a landed pilot; without a way out first, the next frame threw and froze the game.
+ const {nav}=fixture(t);nav.select('paraglider',0);nav.update(1/60);assert.equal(nav.mode,'paraglider');
+ nav.placeOnFoot(12,-7,0);nav.update(1/60);
+ assert.equal(nav.mode,'walk');assert.ok(Math.hypot(nav.state.x-12,nav.state.y+7)<.5);
+});

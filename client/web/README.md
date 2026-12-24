@@ -1,3 +1,17 @@
+# The first chapter — web v0.31.0
+
+**The opening.** Down the valley from the waterfall beside Juno's kite, through the tree village, and she lands in front of Ronin and calls him over. Move to take over early. If her lesson is turned down, Pip comes for a game of tag, races him to the shore and offers to go round the lake together (**E / X**): a flight over the water, with Hollis up and waiting. Or walk it, with Pip leading and talking.
+
+**Tuck, roll and dodge.** **Shift / LB** tucks; he rolls a little forward on the level, on down a hill while it is held, and out of the landing of a running jump. **Ctrl / R3** dodges from standing, and out of a tuck or a roll.
+
+**Controls** have their own view in the menu, a group at a time, for keyboard or controller. The card is gone from the screen during play.
+
+**Hollis's wagon** is run up, then hopped into. Turn too hard and two wheels lift; hold it and it tips. **E / X** gets out. It is offered only where the hill will carry it.
+
+**Fixed:** the camera swung away after travelling somewhere while running; closing the menu with B drew a slash; speech in a crowd lay on top of itself; a cat could start tag on the walk home from the festival; a game saved up against a stall or a trunk went on from the village.
+
+Record: `docs/reviews/wagon-toy-2026-12-21.md`. Checks: `node --test shared/tests/director.test.mjs shared/tests/courier.test.mjs shared/tests/wagon.test.mjs`.
+
 # Kuri, Ronin's buddy — web v0.30.0, 2026-12-23
 
 Ronin has company: Kuri, a white, furry hedgehog in an orange scarf, his closest friend since before the valley. Kuri keeps up at every
