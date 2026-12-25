@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createBuddy,stepBuddy,observe} from '../../../shared/npc/buddy.js';
+import {createBuddy,tell,stepBuddy,observe} from '../../../shared/npc/buddy.js';
 import {perform} from '../../../shared/npc/visemes.js';
 import {saveMinds,loadMinds} from '../../../shared/npc/memory.js';
 import {moodOf} from '../../../shared/npc/mind.js';
@@ -70,7 +70,7 @@ test('his story plays a beat at a time, in order, once, and only where it belong
   const away={...still,x:300},order=()=>heard.filter((id,i)=>heard[i-1]!==id);
   at(420,[],away);assert.ok(!heard.includes('our_door')&&heard.includes('no_sirens'),heard.join());
   run(b,60,away,{...world,facts:['night'],busy:true},b=>assert.ok(!b.events.some(e=>e.moment==='story_dark_on_purpose'),'not over someone else'));
-  at(900,['night'],still);at(900,['festival_over'],away);
+  at(900,['night'],still);at(900,['news_told','festival_over'],away);assert.ok(!heard.includes('asked'),'no asking to a festival that is over');at(400,['news_told'],away);
   assert.deepEqual([...order()].sort(),story.beats.map(x=>x.id).sort());assert.equal(order().length,story.beats.length,'each once');
   assert.ok(order().indexOf('keeping_watch')>Math.max(order().indexOf('our_door'),order().indexOf('dark_on_purpose')));
   for(const {id,needs} of story.beats)for(const a of needs.after??[])assert.ok(story.beats.some(x=>x.id===a&&a!==id),a);
@@ -91,4 +91,12 @@ test('he remembers across a save, beats told included, and a damaged save does n
   loadMinds({time:0,cats:[],buddy:b},saved);assert.deepEqual(b.mind.memory.said,a.mind.memory.said);
   run(b,400,still,world,b=>assert.ok(!b.events.some(e=>e.moment==='story_no_sirens'),'not told twice'));
   const c=createBuddy({config,bible,story,walk,random:seeded()});loadMinds({time:0,cats:[],buddy:c},{time:1,cats:{kuri:{known:4,memory:'x'}}});run(c,30,still);assert.ok(c.met);
+});
+
+test('given a post he holds it: put there at a cut, facing his way, whatever Ronin does; and follows again after',()=>{
+  const b=createBuddy({config,bible,walk,random:seeded()}),post={x:30,y:4,heading:1,cut:true};
+  run(b,20,t=>({...still,x:t*2,speed:2}),{...world,post});assert.ok(gap(b,post)<.5);assert.ok(Math.abs(b.state.heading-1)<.1);assert.equal(b.said,null,'he does not chat from it');
+  run(b,8,still,{...world,post:{x:24,y:4,heading:2,clip:'sit'}});assert.ok(Math.hypot(b.state.x-24,b.state.y-4)<.5,'he walks to the next');assert.equal(b.act.clip,'sit');
+  tell(b,{text:'Oh. It is only warm.'});assert.match(b.said.text,/only warm/);
+  run(b,15,still);assert.ok(gap(b,still)<4,'and follows again');
 });

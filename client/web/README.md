@@ -1,3 +1,17 @@
+# The festival has an ending — web v0.32.0
+
+**Ring Tobu's bell.** Stay by the fire a while and Hollis calls for it (**E / X**). Night comes down, the lights go out on purpose, and what
+you carried all week is what finishes the evening: Juno's kite, the seeds, and room by the fire for Kuri. **E / X** goes on, **Esc** skips to
+the morning. Leave early and the evening stays open for another night.
+
+**Kuri** keeps to the gate and the road during the festival, and has a journal: a page on the loading screen, one when the snow comes, one
+at the end. He asks about the festival before it, and remembers it after. So do Hollis, Ume, Tobu and Juno.
+
+**The morning after** starts at Ronin and Kuri's own door. A festival ended in an earlier version is open again, so the ending can be seen.
+
+Design: `docs/plans/festival-ending/DESIGN.md`; words: `shared/story/ending.json`, `journal.json`, `kuri.json`.
+Checks: `node --test shared/tests/ending.test.mjs shared/tests/story.test.mjs client/web/tests/buddy.test.mjs`.
+
 # Clouds stay behind Boltzman — web v0.31.1
 
 Distant clouds were drawn over Boltzman, his smoke and his rings, because glass and light leave no depth for the clouds to stop at. He now goes on after the clouds, in a layer of his own (`over` in `src3d/clouds.js`); a cloud nearer than him still hides him.
