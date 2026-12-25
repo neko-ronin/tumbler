@@ -1,3 +1,7 @@
+# Clouds stay behind Boltzman — web v0.31.1
+
+Distant clouds were drawn over Boltzman, his smoke and his rings, because glass and light leave no depth for the clouds to stop at. He now goes on after the clouds, in a layer of his own (`over` in `src3d/clouds.js`); a cloud nearer than him still hides him.
+
 # The first chapter — web v0.31.0
 
 **The opening.** Down the valley from the waterfall beside Juno's kite, through the tree village, and she lands in front of Ronin and calls him over. Move to take over early. If her lesson is turned down, Pip comes for a game of tag, races him to the shore and offers to go round the lake together (**E / X**): a flight over the water, with Hollis up and waiting. Or walk it, with Pip leading and talking.

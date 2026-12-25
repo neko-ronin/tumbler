@@ -87,7 +87,7 @@
     },
     {
       "path": "client/web/src3d/cat-fur-frame.js",
-      "sha256": "ad2f2b89ed8d4753612e7e93a682138f723ab18660200cf5d98bcd24eea47bff"
+      "sha256": "3d5c997e5d0981467ca325c73112430cf84da66fcbe9b19eebee879cd595c557"
     },
     {
       "path": "client/web/src3d/cat-fur.js",
@@ -135,7 +135,7 @@
     },
     {
       "path": "client/web/src3d/clouds.js",
-      "sha256": "42a4c2b447e46a9af306c10a2670853477f9d1c2acc15f29c982c8b7773d1127"
+      "sha256": "b03cea14cde6a103081d40f21843ec1e7c8ef0015b8e037f2592ec17b9141c47"
     },
     {
       "path": "client/web/src3d/collision.js",
@@ -359,7 +359,7 @@
     },
     {
       "path": "client/web/src3d/main.js",
-      "sha256": "8bc5f5941bf7a28f8ff9d8f22397cf5e7151f81dea1d8c52bc53afb1ea21f4df"
+      "sha256": "32ec8b0e7051a7e174430db21203dee92bb63f51afea619ec254f8e0d9715385"
     },
     {
       "path": "client/web/src3d/meadow-shading.js",
@@ -399,7 +399,7 @@
     },
     {
       "path": "client/web/src3d/organoid-material.js",
-      "sha256": "36678a8e1ae08a1ded1191baefe22e1678ddd99dcdd829ddbfae3b4a9724e2d4"
+      "sha256": "a6b0b0e80e323f18c8391e5decc34e3d7cb66242801126a4ceffa2591f1658f7"
     },
     {
       "path": "client/web/src3d/organoid-tutor.js",
@@ -619,7 +619,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "c897756bf11e993254e724d1e5edcfc6c420eb408245540db239114eb24f6d5c"
+      "sha256": "35c542e32391fbf27f25b7ff6bb0ee01ae84e26a2f75fc4c41634d5700542ae5"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -1570,7 +1570,7 @@
     "shared/geometry/waterside/split_rock.glb": "shared/geometry/waterside/split_rock.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "eb640f9c",
+  "commit": "e4bb26e8",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {

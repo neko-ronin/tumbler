@@ -81,3 +81,14 @@ test('distant clouds take sunlight from the same recipe as the near light cache'
  assert.match(cache,/cloudSunLight\(p\)/,'the cache must store that same light');
  assert.doesNotMatch(far,/rise/,'no height-in-cell estimate of sunlight');
 });
+
+test('Boltzman goes on after the clouds, and only a nearer cloud covers him',()=>{
+ const view=readFileSync(new URL('../src3d/clouds.js',import.meta.url),'utf8'),main=readFileSync(new URL('../src3d/main.js',import.meta.url),'utf8');
+ assert.match(main,/cloudPass\.over\.objects=\[organoidActor\.mesh,boltzman\.fx\.group\]/,'the orb and his smoke, dust and rings are all in the layer');
+ // He writes no depth, so drawn with the world he would lie under every cloud behind him.
+ const hide=view.indexOf('for(const o of shown)o.visible=false'),world=view.indexOf('renderer.render(scene,camera)'),own=view.indexOf('if(shown.length)renderOver(shown)');
+ assert.ok(hide>0&&hide<world&&world<own,'he is left out of the world and drawn on his own');
+ const clouds=view.indexOf('*(1.-c.a)+c.rgb'),over=view.indexOf('color=color*(1.-o.a)+o.rgb');
+ assert.ok(clouds>0&&clouds<over,'the clouds are laid down first');
+ assert.match(view,/o\*=1\.-c\.a\*\(1\.-smoothstep\(\.5,1\.5,z\.r\/z\.a\/uOverAt\)\)/,'a cloud nearer than him hides what it covers');
+});

@@ -929,10 +929,12 @@ export async function main() {
   // Clouds march a quarter of their pixels a frame and reproject the rest; `?cloudMarch=full` marches every pixel, as before.
   // Edge smoothing is 4 samples everywhere (the user's verdict, 2026-12-14): grass suffers without it.
   const cloudPass=createCloudPass(renderer,scene,camera,worldmap.atmosphere,ground,{march:new URLSearchParams(location.search).get('cloudMarch')==='full'?'full':'reproject',samples:4});
+  // Boltzman's glass, smoke and rings go on after the clouds, which would otherwise be drawn over them.
+  cloudPass.over.objects=[organoidActor.mesh,boltzman.fx.group];
   // Cat fur (cat-fur.js): a combed nap and locks that stand at the outline, on every cat; arms, legs, paws, feet and tails fray
   // in the finished frame instead (cat-fur-frame.js). '' is the old fur (four shells on the Ronin), kept for comparison.
   markCat(character.object);markCat(scene.getObjectByName('cat_folk'));for(const layer of meadow.layers)keepCoverage(layer.material);
-  const furFrame=createFurFrame(renderer,scene,camera,cloudPass.opaque),furSubject=new T.Vector3();
+  const furFrame=createFurFrame(renderer,scene,camera,cloudPass.opaque,cloudPass.over),furSubject=new T.Vector3();
   const catFur=createCatFur([character.object,...scene.getObjectByName('cat_folk').children],{ronin:character.object});
   const setFur=kind=>{catFur.set(kind);folk.api.refreshDetail();};setFur('fins');
   // Strands are fixed to the cat being played, or to where the orbit camera looks.
