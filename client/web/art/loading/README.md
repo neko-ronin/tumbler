@@ -1,20 +1,17 @@
 # Loading journal artwork
 
-`journal-hand-sketch-v1.png` is the exact generated image approved by the human
-on 2026-10-24. Keep these pixels: the image generator is not a deterministic
-source, and the prompt cannot reproduce the approved image byte for byte.
-The page uses a CSS viewport over its landscape (x 162, y 270, 1334 × 490 in
-the 1586 × 992 original). Titles, progress, status and retry remain live HTML.
-The original approved screen, including its baked text, stays intact for reuse.
+The loading screen is a page of Kuri's journal. Its picture is the game's own valley, pencilled and then coloured while the
+world loads (the user's choice, approved 2026-12-28).
 
-`history/original-journal.svg` is the original code-drawn landscape, preserved
-as a standalone reusable asset. `history/original-loading-screen.html` preserves
-the complete earlier journal layout and opens as a static page. Neither history
-file is fetched or required by the game. The inline original sketch is shown
-while the world's asset files download; the approved image fades over it once
-the last one lands (`loading.js` `phase`, step 2). It also stays as the fallback
-if the image fails to load.
+- `journal-valley-v1.jpg`: the watercolour, on white; the page multiplies it over its paper. Painted by
+  `tools/paint_loading_valley.py` from one view of the game (`docs/reviews/loading-valley-2026-12-28/reference.png`).
+- `journal-valley-strokes-v1.bin`: the pencil's strokes and the brush's washes, in drawing order (`tools/trace_loading_valley.py`).
 
-The exact generation prompt and provenance are saved privately in
-`docs/reviews/loading-history/approved-journal-prompt.md`. This is browser UI art;
-it does not author world geography, placements or simulation rules.
+`src3d/loading-sketch.js` draws both in a worker as the loading advances, so the hand keeps moving while the page is busy.
+With reduced motion the finished picture is simply there. Without worker canvases it fades in without its pencil lines once
+the world's files have arrived. Titles, progress, status and retry are live HTML.
+
+Kept, and not fetched by the game: `history/journal-hand-sketch-v1.png`, the generated painting of an invented valley approved on
+2026-10-24 (its pixels cannot be made again; prompt and provenance in `docs/reviews/loading-history/approved-journal-prompt.md`);
+`history/original-journal.svg` and `history/original-loading-screen.html`, the first code-drawn journal; and
+`journal-neko-valley-v1.png`, that painting for the portfolio's Neko Valley build, which now shares this picture.

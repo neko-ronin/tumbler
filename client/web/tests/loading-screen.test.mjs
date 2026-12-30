@@ -110,3 +110,22 @@ test('warm progress reports the stable draws the completion rule requires',async
   assert.deepEqual(seen.map(s=>s.stable),[0,1,0,1,2,3],'a changed signature restarts the stable count');
   assert.ok(seen.every(s=>s.stableFrames===3));
 });
+
+test('with a pencil at work the painting waits for it; the pencil follows the loading and is told when to finish',t=>{
+  const {elements,restore}=page(),sent=[];globalThis.journalSketch={to:(share,hurry)=>sent.push([share,hurry])};
+  t.after(()=>{delete globalThis.journalSketch;restore();});
+  const loading=createLoadingScreen();
+  loading.phase('Growing…',3);
+  assert.equal(elements['loading-screen'].dataset.art,undefined);
+  assert.ok(sent.at(-1)[0]>.5&&sent.at(-1)[0]<1&&!sent.at(-1)[1]);
+  loading.ready('The valley is ready.',()=>{});
+  assert.ok(sent.at(-1)[0]>=1&&sent.at(-1)[1]);
+});
+test('the stroke file is whole, and every stroke and wash lies on the page',async()=>{
+  const {readFileSync}=await import('node:fs'),b=readFileSync(new URL('../art/loading/journal-valley-strokes-v1.bin',import.meta.url));
+  assert.equal(b.toString('latin1',0,4),'TSK1');let at=8,n=b.readUInt32LE(4);assert.ok(n>4000);
+  while(n--){const points=b[at];assert.ok(points>=2);at+=2;for(let i=0;i<points;i++,at+=4)assert.ok(b.readUInt16LE(at)<1334&&b.readUInt16LE(at+2)<556);}
+  // Then the brush's washes: two ends and a width each.
+  n=b.readUInt32LE(at);assert.ok(n>100);at+=4;for(;n--;at+=10)assert.ok(b.readUInt16LE(at)<1334&&b.readUInt16LE(at+2)<556&&b.readUInt16LE(at+4)<1334&&b.readUInt16LE(at+6)<556&&b.readUInt16LE(at+8)>0);
+  assert.equal(at,b.length);
+});

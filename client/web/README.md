@@ -1,3 +1,15 @@
+# See the wind, and the valley drawn as it loads — web v0.33.0
+
+**See the wind.** In flight, **G** (D-pad up) turns the valley dark and neon for six seconds and shows the air that carries the wing: light blue
+runs level, magenta rises, deep blue sinks. It comes by itself once, a few seconds into the first flight of a visit, but not during Juno's lesson.
+
+**The loading picture is the real valley**, pencilled and then coloured by a brush as the game loads, on a page of Kuri's journal. It is about
+0.5 MB where the old painting was 2.7.
+
+**Controls view:** "See the wind" is new under Flying; the speed wing's own row moved to Move.
+
+Records: `docs/reviews/wind-vision-2026-12-28/README.md`, `docs/reviews/loading-valley-2026-12-28/README.md`.
+
 # The festival has an ending — web v0.32.0
 
 **Ring Tobu's bell.** Stay by the fire a while and Hollis calls for it (**E / X**). Night comes down, the lights go out on purpose, and what

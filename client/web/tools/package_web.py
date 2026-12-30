@@ -73,8 +73,6 @@ MAX_ASSET_BYTES = 25 * 1024 * 1024
 ASSET_PART_BYTES = 16 * 1024 * 1024
 ASSET_PARTS_MAGIC = b"TUMBLER_ASSET_PARTS_V1\n"
 WEB = PurePosixPath(ENTRY).parent
-JOURNAL_ART = "art/loading/journal-hand-sketch-v1.png"
-PROJECT1_ART = "art/loading/journal-neko-valley-v1.png"
 BUNDLE_ENTRIES = {ENTRY: "src3d/main.js", MAP_PAGE: "src/main.js"}
 # Every response is revalidated before use. World data has stable paths,
 # and the scene refuses to start when any fetched file differs from
@@ -252,32 +250,20 @@ def write_package(
     scene = generated[ENTRY].decode() if bundle else (repo / ENTRY).read_text(encoding="utf-8")
     if project1:
         labels = {
-            "Field journal / Tumbler": "Field journal / Neko Valley",
+            "<span>Tumbler <span id=\"loading-version\">": "<span>Neko Valley <span id=\"loading-version\">",
             'id="loading-title">Tumbler</h2>': 'id="loading-title">Neko Valley</h2>',
         }
         for original, branded in labels.items():
             if scene.count(original) != 1:
                 raise PackageError(f"{ENTRY} needs one Project1 label source: {original}")
             scene = scene.replace(original, branded, 1)
-        if scene.count(JOURNAL_ART) != 2:
-            raise PackageError(f"{ENTRY} needs a Project1 journal image and preload")
-        scene = scene.replace(JOURNAL_ART, PROJECT1_ART)
         generated[ENTRY] = scene.encode()
-        original_art, project1_art = str(WEB / JOURNAL_ART), str(WEB / PROJECT1_ART)
-        if original_art not in files or not (repo / project1_art).is_file():
-            raise PackageError("Project1 needs both journal art sources")
-        generated[project1_art] = (repo / project1_art).read_bytes()
         manifest = json.loads(generated[MANIFEST] if bundle else (repo / MANIFEST).read_bytes())
         for entry in manifest["fetched"]:
-            if entry["path"] == original_art:
-                entry["path"] = project1_art
             if entry["path"] == ENTRY:
                 entry["sha256"] = hashlib.sha256(generated[ENTRY]).hexdigest()
-            elif entry["path"] == project1_art:
-                entry["sha256"] = hashlib.sha256(generated[project1_art]).hexdigest()
-        manifest["fetched"].sort(key=lambda entry: entry["path"])
         generated[MANIFEST] = (json.dumps(manifest, indent=2) + "\n").encode()
-        files = [path for path in files if path not in generated and path != original_art]
+        files = [path for path in files if path not in generated]
     for rel, data in generated.items():
         if len(data) > MAX_ASSET_BYTES:
             raise PackageError(f"generated file exceeds the host limit: {rel}")
