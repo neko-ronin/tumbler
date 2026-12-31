@@ -1,3 +1,8 @@
+# The wing shades itself — web v0.33.1
+
+The paraglider and the speed wing now catch their own shadow: soft folds between the ribs, and an underside with depth. Nothing else changes.
+Record: `docs/reviews/canopy-self-shadow-2026-12-31/README.md`.
+
 # See the wind, and the valley drawn as it loads — web v0.33.0
 
 **See the wind.** In flight, **G** (D-pad up) turns the valley dark and neon for six seconds and shows the air that carries the wing: light blue
