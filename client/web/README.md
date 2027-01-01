@@ -1,3 +1,10 @@
+# The village trees, drawn with less — web v0.37.0
+
+**The crowns over the tree village** are cut closer to their needles, as the wild trees were in v0.35.0, by rules of their own: their boughs are larger
+and hang over the houses. Every bough is kept. Limbs on all trees now keep their true flattened shape. Trunks, houses, stairs and bridges are unchanged.
+
+Code: `src3d/near-tree.js`. Checks: `node --test client/web/tests/near-tree.test.mjs`.
+
 # A windsock for the frame rate — web v0.36.0
 
 **Settings, Screen, Frame rate** puts a small windsock in the corner, with the frames drawn in a second beside it. It streams out straight at 60 and
