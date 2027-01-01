@@ -88,3 +88,20 @@ test('muting before audio starts is retained through master sound off/on',async 
  await f.sound.toggle(true);
  f.sound.update({position:{x:0,y:5,z:0}},{mode:'walk',state:{x:0,y:0,z:0}});assert.equal(bus.gain.value,1,'sound on reaches the scene, which then fades the ambience in');
 });
+test('a pause stops the sound where it is, and no key or click starts it again until play goes on',async t=>{
+ const f=audioFixture(t);await f.sound.unlock();const c=f.context;assert.equal(c.state,'running');
+ await f.sound.pause(true);assert.equal(c.state,'suspended');
+ assert.equal(await f.sound.unlock(),false);assert.equal(c.state,'suspended');
+ await f.sound.pause(false);assert.equal(c.state,'running');
+ await f.sound.toggle(false);await f.sound.pause(true);await f.sound.pause(false);assert.equal(c.state,'suspended','a pause does not undo a mute');
+});
+test('the volume is over everything, music has its own, and one ear can hear both sides',async t=>{
+ const f=audioFixture(t);f.sound.setMix({volume:.5});let tune=null;f.sound.addVoice((context,out,tunes)=>{tune=tunes;});await f.sound.toggle(true);const c=f.context;
+ const master=c.nodes.find(n=>n.outputs.includes(c.destination));
+ assert.equal(c.nodes.filter(n=>n.outputs.includes(c.destination)).length,1,'nothing goes round it');assert.equal(master.gain.value,.25,'set before the sound began');
+ f.sound.setMix({music:0});assert.equal(tune.gain.value,0);assert.equal(master.gain.value,.25);
+ f.sound.setMix({bothEars:true});assert.deepEqual([master.channelCount,master.channelCountMode],[1,'explicit']);
+ f.sound.setMix({bothEars:false});assert.deepEqual([master.channelCount,master.channelCountMode],[2,'max']);
+ const bus=c.nodes.find(n=>n.kind==='panner'&&n.refDistance===10).outputs[0];f.sound.update({position:{x:0,y:5,z:0}},{mode:'walk',state:{x:0,y:0,z:0}});
+ f.sound.setMix({windWater:.5});assert.equal(bus.gain.value,.25);
+});

@@ -1,3 +1,28 @@
+# Pause, settings, and the whole game on a controller — web v0.34.0
+
+**The menu pauses the game.** **Esc**, **M** or **Menu** stops everything where it is: flight, races, tag, the neighbours, the weather and the
+sound. **M** and **Menu** work in a conversation and in the opening too, and the scene goes on from the same word. The game also pauses by
+itself when its tab is hidden or the controller you are using drops out.
+
+**Settings** are a third page beside Map and Controls, and are kept in this browser, apart from the saved game: volume, music, wind and water,
+look speed, invert up and down, motion, controller vibration, tuck and crouch by one press instead of a hold, and full screen. Saved game is
+there now too.
+
+**Accessibility** is a page of its own: reduced motion, captions for sounds, the same sound in both ears, text size and contrast. Reduced motion
+is off until you turn it on.
+
+**No mouse needed.** **A** steps in from the first page. On the map, go right past the last place to reach the buttons beside it. **[** and **]**
+(**LB** and **RB**) go between pages. **X** at a festival gate leaves, **A** or **B** skips its opening, and the menu has *Leave tutorial*
+during Juno's lesson.
+
+**Easier to read and to watch.** Small print is darker, the focus ring shows on any background, and reduced motion now also stills the
+sword's shake, tag's banners and flashes, and the blink when a course starts over. Vibration has its own switch, so reduced motion no longer
+turns it off.
+
+Code: `src3d/settings.js`, `settings-view.js`, `pad.js` (the only reader of the controller), `play-clock.js`, `captions.js`.
+Checks: `node --test client/web/tests/{pause,pad,settings,settings-view,menu-route,captions,page-style}.test.mjs`.
+
+||||||| ab568668
 # The wing shades itself — web v0.33.1
 
 The paraglider and the speed wing now catch their own shadow: soft folds between the ribs, and an underside with depth. Nothing else changes.

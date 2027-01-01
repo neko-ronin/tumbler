@@ -7,11 +7,13 @@ class Element extends EventTarget {
   setAttribute(name,value){this.attributes[name]=value;}
   getAttribute(name){return this.attributes[name];}
   focus(){this.focused=true;}
+  click(){this.dispatchEvent(new Event('click'));}
 }
 function page(){
   const ids=['loading-screen','world','loading-message','loading-progress','loading-percent','loading-footnote','loading-begin','loading-title','loading-retry'];
   const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
-  const previous={document:globalThis.document,window:globalThis.window};
+  const previous={document:globalThis.document,window:globalThis.window},frames=[];
+  globalThis.requestAnimationFrame=f=>frames.push(f);
   const classes=new Set();
   globalThis.document={getElementById:id=>elements[id],body:{dataset:{},classList:{add:name=>classes.add(name),remove:name=>classes.delete(name),contains:name=>classes.has(name)}},hidden:false};
   globalThis.window=new EventTarget();
@@ -19,7 +21,7 @@ function page(){
     if(previous.document===undefined)delete globalThis.document;else globalThis.document=previous.document;
     if(previous.window===undefined)delete globalThis.window;else globalThis.window=previous.window;
   };
-  return {elements,classes,restore};
+  return {elements,classes,restore,frame(){for(const f of frames.splice(0))f();}};
 }
 
 test('the journal meter is the preparation: it never rewinds and ready is a real finish',t=>{
@@ -56,7 +58,7 @@ test('the ready state holds the world and one gesture enters it exactly once',t=
   assert.equal(elements['loading-percent'].textContent,'100%');
   assert.equal(elements['loading-message'].textContent,'The valley is ready.');
   assert.equal(elements['loading-begin'].hidden,false);
-  assert.equal(elements['loading-footnote'].textContent,'Sound begins when you step in.');
+  assert.equal(elements['loading-footnote'].textContent,'Sound begins when you step in. On a controller, press A.');
   assert.equal(elements['loading-screen'].hidden,false,'ready is not entered: the world stays covered until the gesture');
   assert.equal(elements['world'].attributes['aria-busy'],undefined,'ready alone does not touch world busy state');
   elements['loading-begin'].dispatchEvent(new Event('click'));
@@ -128,4 +130,15 @@ test('the stroke file is whole, and every stroke and wash lies on the page',asyn
   // Then the brush's washes: two ends and a width each.
   n=b.readUInt32LE(at);assert.ok(n>100);at+=4;for(;n--;at+=10)assert.ok(b.readUInt16LE(at)<1334&&b.readUInt16LE(at+2)<556&&b.readUInt16LE(at+4)<1334&&b.readUInt16LE(at+6)<556&&b.readUInt16LE(at+8)>0);
   assert.equal(at,b.length);
+});
+test('A on a controller steps into the world, once, and not with a button held since before it was ready',t=>{
+  const {elements,frame,restore}=page(),saved=Object.getOwnPropertyDescriptor(globalThis,'navigator');let down=[],entered=0;
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{getGamepads:()=>[{connected:true,buttons:Array.from({length:16},(_,i)=>({pressed:down.includes(i)}))}]}});
+  t.after(()=>{restore();Object.defineProperty(globalThis,'navigator',saved);});
+  const loading=createLoadingScreen(),press=(...b)=>{down=b;frame();};
+  press(0);press();press(0);loading.ready('Ready',()=>{entered++;});frame();assert.equal(entered,0,'held');
+  press();press(1);assert.equal(entered,0,'another button');press();press(0);frame();assert.equal(entered,1);
+  press();press(9);assert.equal(entered,1,'already on the way in');
+  loading.reveal();frame();elements['loading-retry'].addEventListener('click',()=>{entered+=10;});
+  loading.fail(new Error('x'));press();press(9);assert.equal(entered,11,'Try again');
 });

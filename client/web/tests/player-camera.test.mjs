@@ -145,3 +145,14 @@ test('new commitment settings feather onto an older version-one profile without 
  const data={version:1,profiles:{walk:{distance:5.4,lift:0,pitch:-.24,follow_rate:1.1,return_delay_s:1.8}},areas:[{min:[0,0,0],max:[10,10,10],feather_m:2,settings:{follow_hold_s:1,follow_ramp_s:2,max_turn_rad_s:.5}}]};
  const selected=cameraProfile(data,'walk',[1,5,5]);assert.equal(selected.follow_hold_s,.5);assert.equal(selected.follow_ramp_s,1);assert.equal(selected.max_turn_rad_s,2);
 });
+test('look speed and the inverted look change how far, and which way, a drag turns the view',t=>{
+ const {nav,camera,canvas,win}=fixture(t);nav.select('walk');nav.update(1/60);
+ const v=event('keydown',{code:'KeyV'});Object.defineProperty(v,'target',{value:canvas});win.dispatchEvent(v);  // through his eyes the view is the look itself
+ const pitch=()=>Math.asin(camera.getWorldDirection(new T.Vector3()).y),yaw=()=>{const d=camera.getWorldDirection(new T.Vector3());return Math.atan2(d.x,d.z);};
+ const drag=()=>{nav.update(1/60);const was=[yaw(),pitch()];canvas.dispatchEvent(event('pointerdown',{clientX:0,clientY:0,pointerId:1}));
+  canvas.dispatchEvent(event('pointermove',{movementX:40,movementY:20}));canvas.dispatchEvent(event('pointerup',{clientX:40,clientY:20,button:0}));
+  nav.update(1/60);return [Math.atan2(Math.sin(yaw()-was[0]),Math.cos(yaw()-was[0])),pitch()-was[1]];};
+ const [dx,dy]=drag();assert.ok(Math.abs(dx)>.05&&dy<-.03,`${dx} ${dy}`);
+ nav.setLook({speed:2});const fast=drag();assert.ok(Math.abs(fast[0]/dx-2)<.1&&Math.abs(fast[1]/dy-2)<.1,`${fast}`);
+ nav.setLook({speed:1,invert:true});const turned=drag();assert.ok(Math.abs(turned[0]/dx-1)<.1&&Math.abs(turned[1]/dy+1)<.1,`${turned}`);
+});
