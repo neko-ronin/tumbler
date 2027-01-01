@@ -58,6 +58,7 @@ import { createCloudOrb } from './cloud-orb.js';
 import {createActorShadows,snappedShadowAnchor} from './actor-shadow.js';
 import { createResolutionGovernor, createQualityGate } from './flight-quality.js';
 import {createFramePacer,WEB_FPS,WEB_FRAME_MS} from './frame-pacing.js';
+import {createFrameCounter} from './frame-counter.js';
 import { createFlightRig } from './flight-rig.js';
 import { createNavigation } from './navigation.js';
 import {createSalvageLayer} from './salvage.js';
@@ -1563,17 +1564,7 @@ export async function main() {
   let elapsed = 0,lastReadout=0;
   const samples = [];
   const metrics = { frame: 0, framesMs: samples, cpuMs: 0, render: {}, get view() { return document.body.dataset.view; } };
-  const fpsReadout=document.getElementById('fps-readout');
-  let fpsSince=null,fpsFrame=0;
-  function updateFps(time){
-    if(fpsReadout.hidden)return;
-    if(fpsSince===null){fpsSince=time;fpsFrame=metrics.frame;return;}
-    const interval=time-fpsSince;
-    if(interval<500)return;
-    const label=`${Math.round(1000*(metrics.frame-fpsFrame)/interval)} FPS`;
-    if(fpsReadout.textContent!==label)fpsReadout.textContent=label;
-    fpsSince=time;fpsFrame=metrics.frame;
-  }
+  const frameCounter=createFrameCounter(document.getElementById('fps-readout'));settings.drive({frameRate:on=>frameCounter.show(on)});
   if(navigator.platform.startsWith('Mac')){
     const heldCommands=new Set();
     let commandTap=false;
@@ -1587,9 +1578,7 @@ export async function main() {
     window.addEventListener('keyup',event=>{
       if(event.key!=='Meta'||!heldCommands.delete(event.code))return;
       if(commandTap&&presenting){
-        fpsReadout.hidden=!fpsReadout.hidden;
-        fpsReadout.textContent='— FPS';
-        fpsSince=null;
+        settings.set('frameRate',!settings.get('frameRate'));
       }
       commandTap=false;
     },true);
@@ -1777,7 +1766,7 @@ export async function main() {
     if (delta > 0 && delta < 500) { samples.push(delta); if (samples.length > 240) samples.shift(); }
     drawFrame(time,delta);
     if(stopped||contextLost)return;
-    updateFps(time);
+    frameCounter.tick(time,metrics.frame);
     clearOpeningFrame();
     frame=requestAnimationFrame(animate);
   }
@@ -1952,7 +1941,7 @@ export async function main() {
     Object.assign(metrics.render, renderer.info.render);
     if (time - lastStamp > 700) { updateStamp(); lastStamp = time; }
   }
-  function resume() { lastFrame = 0;fpsSince=null;framePacer.reset(); if (presenting && !frame && !contextLost && !stopped && !document.hidden) frame = requestAnimationFrame(animate); }
+  function resume() { lastFrame = 0;frameCounter.clear();framePacer.reset(); if (presenting && !frame && !contextLost && !stopped && !document.hidden) frame = requestAnimationFrame(animate); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; } else resume(); });
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault(); contextLost = true; cancelAnimationFrame(frame); frame = 0;

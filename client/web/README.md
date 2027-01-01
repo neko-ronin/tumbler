@@ -1,3 +1,10 @@
+# A windsock for the frame rate — web v0.36.0
+
+**Settings, Screen, Frame rate** puts a small windsock in the corner, with the frames drawn in a second beside it. It streams out straight at 60 and
+hangs as the game slows. It is off until you turn it on, and this browser remembers. On a Mac, tapping **Command** turns it on and off too.
+
+Code: `src3d/frame-counter.js`. Checks: `node --test client/web/tests/frame-counter.test.mjs`.
+
 # The same woods, drawn with less — web v0.35.0
 
 **Nearby trees are cut closer.** Each bough's picture is trimmed to its needles, thin branches have fewer sides, and the trunk is simpler only up

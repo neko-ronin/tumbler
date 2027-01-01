@@ -43,7 +43,7 @@
     },
     {
       "path": "client/web/scene.html",
-      "sha256": "4a4b5ce41f298b3d077bbdedae550572588e9a41465d48cd71847ec020686d08"
+      "sha256": "76c8c0dca1176f4a8c3dbd36f09db98acd8f50f4612fbd8e1ed2a734d100e207"
     },
     {
       "path": "client/web/src3d/acting.js",
@@ -286,6 +286,10 @@
       "sha256": "c65ad1907f181b3aa5f231723dd4e59878b9c3756fd778b419d77f3c42db96c2"
     },
     {
+      "path": "client/web/src3d/frame-counter.js",
+      "sha256": "ee01b5ec274ff0acb46e23a114501745c5b560e9e43e4ddc82d6b059709c2ab4"
+    },
+    {
       "path": "client/web/src3d/frame-pacing.js",
       "sha256": "db6e0f02cc899afdb037b5192d666631c0fdbce340bbcb526b05217489680edc"
     },
@@ -383,7 +387,7 @@
     },
     {
       "path": "client/web/src3d/main.js",
-      "sha256": "6cc09b183804538ed9f109b8388156a0ce18b3565729d9105c97d28c14fb1fbe"
+      "sha256": "623c4b7629cabd2289d3acac4375583d4d51517e10999c416af7ce443dca5595"
     },
     {
       "path": "client/web/src3d/meadow-shading.js",
@@ -563,11 +567,11 @@
     },
     {
       "path": "client/web/src3d/settings-view.js",
-      "sha256": "7aa5048f7e28b64c7c25cf405effeda92af61d8ea20df194524c6611b623e230"
+      "sha256": "e03c8c123bd1f3f795a619636528ff4b7f13b981e57cb1f343e3334e5b2d5386"
     },
     {
       "path": "client/web/src3d/settings.js",
-      "sha256": "1f707321fd05d00bbbee466a02cc80a14faccc098051c9dcd8bbe704d87e50da"
+      "sha256": "a67d6f4045008cf4942d90a4851692d938bee9959c4cc6f7b728138ea1a8997d"
     },
     {
       "path": "client/web/src3d/skates.js",
@@ -663,7 +667,7 @@
     },
     {
       "path": "client/web/src3d/version.js",
-      "sha256": "ab43dfc3ba32a67fe28b260fa8119ec013ac4a9f6cc68be7fe38db8a6a3aba4a"
+      "sha256": "522d8902b2efa660ea9081ced5d7fd965236a4b351f3c664801beb707f48d4a1"
     },
     {
       "path": "client/web/src3d/visibility-feather.js",
@@ -1630,7 +1634,7 @@
     "shared/geometry/waterside/split_rock.glb": "shared/geometry/waterside/split_rock.meshopt.glb"
   },
   "generator": "client/web/tools/make_viewer_data.py",
-  "commit": "2913da3f",
+  "commit": "42be1066",
   "notice": "The browser draws exported core geography and runs the engine-neutral shared flight, ski and freeride rules. Fetched source/data/asset hashes identify this local build; commit is only a generation label.",
   "sources": [
     {
