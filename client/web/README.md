@@ -1,3 +1,16 @@
+# The same woods, drawn with less — web v0.35.0
+
+**Nearby trees are cut closer.** Each bough's picture is trimmed to its needles, thin branches have fewer sides, and the trunk is simpler only up
+inside the crown. Every bough is still there, and so are the needles modelled round you when you climb. Village trees are as they were.
+
+**Nothing out of view is drawn** of the grass at your feet and the generator blimps, and empty stone and plant layers are skipped.
+
+**Cats flying far off** glide on a simpler wing until they come near, and now stay up longer. Near you, and whenever they take off or land, they
+fly as before.
+
+Code: `src3d/near-tree.js`, `groundcover.js`, `placements.js`, `reflections.js`; `shared/npc/folk.js`.
+Checks: `node --test client/web/tests/{near-tree,meadow-presentation,folk}.test.mjs`.
+
 # Pause, settings, and the whole game on a controller — web v0.34.0
 
 **The menu pauses the game.** **Esc**, **M** or **Menu** stops everything where it is: flight, races, tag, the neighbours, the weather and the
@@ -22,7 +35,6 @@ turns it off.
 Code: `src3d/settings.js`, `settings-view.js`, `pad.js` (the only reader of the controller), `play-clock.js`, `captions.js`.
 Checks: `node --test client/web/tests/{pause,pad,settings,settings-view,menu-route,captions,page-style}.test.mjs`.
 
-||||||| ab568668
 # The wing shades itself — web v0.33.1
 
 The paraglider and the speed wing now catch their own shadow: soft folds between the ribs, and an underside with depth. Nothing else changes.

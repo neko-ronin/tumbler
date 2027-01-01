@@ -179,3 +179,25 @@ test('a swimmer walks into the lake, swims, and walks home; a wader stays in the
   // A cat with no swim skill is never offered the lake.
   assert.ok(!suggest(w,w.cats.find(c=>c.id==='ash')).some(o=>o.activity==='swim'));
 });
+
+test('a pilot far off cruises on the plain polar, comes back to the full rig without a jump, and always lands on it',()=>{
+  const fly=(focusAt,seconds)=>{
+    const events=[],w=createFolkWorld({config,worldmap,placement,flight,walk,height,onEvent:e=>events.push(e)});createFolk(w,models,{seed:7,aloft:true});
+    const saffi=w.cats.find(c=>c.id==='saffi');let jump=0,out=0,back=0,tilt=0,swaps=0,far=0,landedFar=false;
+    for(let t=0;t<seconds&&!events.some(e=>e.cat==='saffi'&&e.event==='landed');t+=1/30){
+      const s=saffi.body.state,was=saffi.step?.air?.far;stepFolk(w,1/30,focusAt(t,s));const n=saffi.body.state,air=saffi.step?.air;
+      if(saffi.body.mode!=='flight')break;
+      if(!!was!==!!air?.far){swaps++;
+        jump=Math.max(jump,Math.hypot(n.x-s.x,n.y-s.y,n.z-s.z));const change=Math.abs(Math.hypot(n.vx,n.vy)-Math.hypot(s.vx,s.vy));if(was){back=Math.max(back,change);tilt=Math.max(tilt,Math.abs(n.bank-s.bank));}else out=Math.max(out,change);}
+      if(air?.far){far++;assert.equal(n.rotation,undefined,'the resting rig leaves nothing behind');assert.ok(n.z-height(n.x,n.y)>115,'near the ground it has the full rig');}
+      else if(n.grounded&&was)landedFar=true;
+    }
+    return {jump,out,back,tilt,swaps,far,landedFar,landed:events.some(e=>e.cat==='saffi'&&e.event==='landed')};
+  };
+  const none=fly(()=>null,60);assert.equal(none.far,0,'with no camera every pilot keeps the full rig');
+  const away=fly((t,s)=>[s.x+3000,s.y],1800);assert.ok(away.far>1000&&away.landed&&!away.landedFar);
+  const visits=fly((t,s)=>[s.x+(t%40<20?3000:800),s.y],240);if(process.env.SHOW)console.log(away,visits);
+  assert.ok(visits.swaps>=4,`${visits.swaps} changes`);assert.ok(visits.jump<1.5,`moved ${visits.jump.toFixed(2)} m in the frame of a change`);
+  // Coming back is what could be seen, 600-900 m off; going, past 1100 m, is a dot.
+  assert.ok(visits.back<1&&visits.tilt<.25,`on return: speed ${visits.back.toFixed(2)} m/s, bank ${visits.tilt.toFixed(2)} rad`);
+});

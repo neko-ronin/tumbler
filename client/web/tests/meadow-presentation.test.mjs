@@ -434,3 +434,21 @@ test('meadow dryness follows the water: green beside it, drying with distance an
   assert.ok(meadowDrynessAt(700,80,0)<1,'a wet patch there stays partly green: the noise roughens the edge');
   assert.ok(meadowDrynessAt(450,40,.5)>meadowDrynessAt(150,5,.5),'drier with distance and height');
 });
+
+test('the close meadow is drawn as tiles that hold every clump once, inside bounds the renderer can cull',async()=>{
+  const {buildCloseMeadow}=await import('../src3d/groundcover.js');
+  const cover={covered:new Uint8Array(128*128).fill(1),resolution:128,quad:8,offsetX:-512,offsetY:-512};
+  const close=buildCloseMeadow(cover,{height:()=>40}),camera=new T.PerspectiveCamera(62,1.6,.1,6000),matrix=new T.Matrix4(),p=new T.Vector3();
+  const rows=mesh=>Array.from({length:mesh.count},(_,i)=>{mesh.getMatrixAt(i,matrix);const a=mesh.geometry.attributes;return [...matrix.elements,...a.flowerTint.array.slice(i*3,i*3+3),...a.meadowTraits.array.slice(i*3,i*3+3)].join();});
+  try{
+    for(const [x,z]of [[0,0],[13,-7],[-200,155]]){
+      camera.position.set(x,42,z);camera.lookAt(x,42,z-60);camera.updateMatrixWorld();close.update(camera,new T.Vector3(x,40,z));
+      const tiles=close.group.children;assert.deepEqual(tiles.flatMap(rows).sort(),rows(close.mesh).sort());
+      const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      let drawn=0;
+      for(const t of tiles){const seen=t.visible&&frustum.intersectsSphere(t.boundingSphere);if(seen)drawn+=t.count;
+        for(let i=0;i<t.count;i++){t.getMatrixAt(i,matrix);p.setFromMatrixPosition(matrix);assert.ok(t.boundingSphere.distanceToPoint(p)<=0);if(!seen)assert.ok(!frustum.containsPoint(p),'nothing in view is left out');}}
+      assert.ok(drawn<close.mesh.count*.75,`${drawn} of ${close.mesh.count} drawn`);
+    }
+  }finally{close.mesh.geometry.dispose();close.mesh.material.dispose();}
+});
